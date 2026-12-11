@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "5UjSmW8OmLGkXZm8PKZc8"
+uri = "file://generated-artifacts/ramadan-connect-explainer.mp4"
+type = "video"
+title = "Ramadan Connect animated explainer"
+description = "38.6-second 16:9 animated overview of campaigns, organizer review, pledges and receipts, volunteer shifts, and role dashboards. Made with local vector motion graphics and an original instrumental bed; no AI video credits used."
+logical_id = "8615d861-60e7-4dff-8205-c969b65edf70"
+content_hash = "sha256:39c58398dfd6640406eee9bc203b917b5823617071ba2d6fc20b9e9a8b14683c"
+size = 4913901
+mtime_ms = 1797023070048
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:dcebaee1-a341-450d-b554-ed6573fd62f9/8615d861-60e7-4dff-8205-c969b65edf70/232eaccf-6afa-4b11-852e-2e657a0f59e4"
+storage_version_token = "1797023109243568"
+content_type = "video/mp4"
