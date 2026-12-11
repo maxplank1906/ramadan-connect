@@ -1,9 +1,10 @@
 -- SAMPLE DATA FOR DEVELOPMENT AND DEMONSTRATION ONLY.
 --
--- Creates seed organizer and seed donor accounts (emails on the reserved
--- ".invalid" domain, no password, so nobody can sign in as them), six sample
--- organizations, twelve published Ramadan campaigns across Pakistani cities,
--- volunteer shifts, organizer updates, sample donations and volunteer sign-ups.
+-- Creates sign-in-ready development demo accounts (emails on the reserved
+-- ".invalid" domain), six sample organizations, twelve published Ramadan
+-- campaigns across Pakistani cities, volunteer shifts, updates, donations
+-- and volunteer sign-ups. Every demo account uses the password documented in
+-- README.md. Never run this script against production.
 --
 -- Every organization, person and amount here is fictional. Campaigns are flagged
 -- with is_sample = true so the interface can label them.
@@ -12,6 +13,8 @@
 -- Do not run against a production project.
 
 begin;
+
+create extension if not exists pgcrypto with schema extensions;
 
 -- Seed triggers enforce "the signed-in organizer creates their own records".
 -- The seed runs as the database owner with no signed-in user, so pause them.
@@ -40,29 +43,47 @@ insert into seed_accounts values
   ('5eed0000-0000-4000-8000-000000000105', 'seed.donor.5@ramadan-connect.invalid', 'Mahnoor Abbasi', 'donor'),
   ('5eed0000-0000-4000-8000-000000000106', 'seed.donor.6@ramadan-connect.invalid', 'Faisal Qureshi', 'donor'),
   ('5eed0000-0000-4000-8000-000000000107', 'seed.donor.7@ramadan-connect.invalid', 'Sana Mirza', 'donor'),
-  ('5eed0000-0000-4000-8000-000000000108', 'seed.donor.8@ramadan-connect.invalid', 'Hamza Naqvi', 'donor');
+  ('5eed0000-0000-4000-8000-000000000108', 'seed.donor.8@ramadan-connect.invalid', 'Hamza Naqvi', 'donor'),
+  ('5eed0000-0000-4000-8000-000000000201', 'seed.volunteer@ramadan-connect.invalid', 'Seed Volunteer', 'volunteer'),
+  ('5eed0000-0000-4000-8000-000000000301', 'seed.admin@ramadan-connect.invalid', 'Seed Administrator', 'admin');
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
   confirmation_token, recovery_token, email_change_token_new, email_change,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at, is_sso_user
 )
-select '00000000-0000-0000-0000-000000000000', s.id, 'authenticated', 'authenticated', s.email, '', now(),
+select '00000000-0000-0000-0000-000000000000', s.id, 'authenticated', 'authenticated', s.email,
+       extensions.crypt('RamadanDemo2027!', extensions.gen_salt('bf')), now(),
        '', '', '', '',
        '{"provider":"email","providers":["email"],"seed_account":true}'::jsonb,
        jsonb_build_object('full_name', s.full_name, 'seed_account', true),
        now() - interval '30 days', now(), false
 from seed_accounts s
-on conflict (id) do nothing;
+on conflict (id) do update set
+  email = excluded.email,
+  encrypted_password = excluded.encrypted_password,
+  email_confirmed_at = excluded.email_confirmed_at,
+  banned_until = null,
+  updated_at = now();
 
 update public.profiles p
    set full_name = s.full_name,
+       requested_activities = case
+         when s.kind = 'donor' then array['donor']::text[]
+         when s.kind = 'volunteer' then array['volunteer']::text[]
+         when s.kind = 'organizer' then array['organizer']::text[]
+         else '{}'::text[]
+       end,
        organizer_status = case when s.kind = 'organizer' then 'verified' else p.organizer_status end
   from seed_accounts s
  where p.user_id = s.id;
 
 insert into public.user_roles (user_id, role)
 select id, 'organizer' from seed_accounts where kind = 'organizer'
+on conflict do nothing;
+
+insert into public.user_roles (user_id, role)
+select id, kind from seed_accounts where kind in ('donor', 'volunteer', 'admin')
 on conflict do nothing;
 
 -- 2. Organizations (one per seed organizer; owner_id is unique) --------------------
@@ -319,9 +340,33 @@ delete from public.volunteer_applications
 insert into public.volunteer_applications (opportunity_id, applicant_user_id, status, application_note)
 select o.id, d.id, case when d.idx % 3 = 0 then 'confirmed' else 'submitted' end, null
 from public.volunteer_opportunities o
-join (select id, row_number() over (order by id) - 1 as idx from seed_accounts where kind = 'donor') d
+join (
+  select id, row_number() over (order by id) - 1 as idx
+  from seed_accounts where kind in ('donor', 'volunteer')
+) d
   on d.idx < least(o.slots - 1, 2 + abs(hashtext(o.id::text)) % 5)
 where o.id::text like '5eed3000-%';
+
+delete from public.volunteer_applications
+ where applicant_user_id = '5eed0000-0000-4000-8000-000000000201'
+   and opportunity_id::text like '5eed3000-%';
+
+insert into public.volunteer_applications (opportunity_id, applicant_user_id, status, application_note)
+select o.id, '5eed0000-0000-4000-8000-000000000201', 'confirmed', 'Seeded upcoming shift for dashboard demonstration.'
+from public.volunteer_opportunities o
+join public.volunteer_opportunity_availability a on a.opportunity_id = o.id and a.remaining > 0
+where o.id::text like '5eed3000-%'
+order by o.starts_at
+limit 1;
+
+delete from public.saved_campaigns
+ where user_id = '5eed0000-0000-4000-8000-000000000101';
+
+insert into public.saved_campaigns (user_id, campaign_id)
+values
+  ('5eed0000-0000-4000-8000-000000000101', '5eed2000-0000-4000-8000-000000000001'),
+  ('5eed0000-0000-4000-8000-000000000101', '5eed2000-0000-4000-8000-000000000003')
+on conflict (user_id, campaign_id) do nothing;
 
 alter table public.volunteer_applications enable trigger validate_volunteer_application;
 alter table public.profiles enable trigger protect_profile_authority_fields;

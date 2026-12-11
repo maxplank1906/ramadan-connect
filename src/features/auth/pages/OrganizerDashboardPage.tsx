@@ -9,6 +9,7 @@ import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { ErrorMessage } from "../../../components/ui/ErrorMessage";
 import { Loading } from "../../../components/ui/Loading";
+import { ProgressBar } from "../../../components/ui/ProgressBar";
 import { getOrganizerWorkspace } from "../../../services/organizerService";
 import { saveOwnOrganization } from "../../../services/organizationService";
 import { postCampaignUpdate, saveCampaign as saveCampaignService, submitCampaignForReview, updateCampaignStatus as updateCampaignStatusService, updateDistributionProgress, uploadCampaignCover } from "../../../services/campaignMutationService";
@@ -18,6 +19,8 @@ import { DashboardFrame } from "../components/DashboardFrame";
 import { DonationPlanManager } from "../components/DonationPlanManager";
 import { decideVolunteerApplication, type OrganizerVolunteerApplication } from "../../../services/volunteerService";
 import type { CampaignDonationRecord } from "../../../services/contributionService";
+import { StepWizard } from "../components/StepWizard";
+import { clearWizardDraft, readWizardDraft, writeWizardDraft } from "../components/wizardDraft";
 
 type Tab = "overview" | "campaigns" | "create" | "volunteers" | "contributions" | "profile" | "settings";
 
@@ -50,6 +53,7 @@ const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
 
 const categories = ["Sehri", "Iftar", "Food distribution", "Ration", "Eid support", "Food rescue"];
 const cities = ["Islamabad", "Rawalpindi", "Lahore", "Karachi", "Other"];
+const campaignWizardSteps = ["Campaign details", "Date and place", "Goals and resources", "Review"];
 
 const fieldClass = "mt-2 min-h-11 w-full rounded-md border border-forest/20 bg-white px-3 text-sm text-ink outline-none focus:border-forest-secondary focus:ring-2 focus:ring-forest-secondary/20";
 const labelClass = "text-sm font-semibold text-ink";
@@ -73,9 +77,18 @@ export function OrganizerDashboardPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
-  const [campaignForm, setCampaignForm] = useState(emptyCampaign);
+  const campaignDraftKey = `ramadan-connect-campaign-draft-${user?.id ?? "guest"}`;
+  const [campaignDraft] = useState(() => readWizardDraft<typeof emptyCampaign>(campaignDraftKey));
+  const [campaignStep, setCampaignStep] = useState(() => Math.min(campaignDraft?.step ?? 0, campaignWizardSteps.length - 1));
+  const [campaignForm, setCampaignForm] = useState(() => ({ ...emptyCampaign, ...campaignDraft?.values }));
+  const [campaignFieldErrors, setCampaignFieldErrors] = useState<Record<string, string>>({});
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (editingCampaign) return;
+    writeWizardDraft(campaignDraftKey, campaignStep, campaignForm);
+  }, [campaignDraftKey, campaignForm, campaignStep, editingCampaign]);
 
   async function loadWorkspace() {
     if (!user) { setIsLoading(false); setError("Sign in to load this workspace."); return; }
@@ -115,6 +128,7 @@ export function OrganizerDashboardPage() {
 
   async function saveCampaign(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!user) return;
+    if (!validateCampaignStep(true)) return;
     if (!organization) { setError("Create an organization profile before creating campaigns."); setTab("profile"); return; }
     setSaving(true); setError(""); setNotice("");
 
@@ -167,7 +181,8 @@ export function OrganizerDashboardPage() {
     if (result.error) setError(result.error);
     else {
       setNotice(editingCampaign ? "Campaign changes saved." : "Campaign created as a draft.");
-      setEditingCampaign(null); setCampaignForm(emptyCampaign); setCoverFile(null); setTab("campaigns");
+      clearWizardDraft(campaignDraftKey);
+      setEditingCampaign(null); setCampaignForm(emptyCampaign); setCoverFile(null); setCampaignStep(0); setTab("campaigns");
       await loadWorkspace();
     }
     setSaving(false);
@@ -183,7 +198,30 @@ export function OrganizerDashboardPage() {
       required_resources: campaign.required_resources, contact_details: campaign.contact_details,
       visibility: campaign.visibility,
     });
+    setCampaignStep(0);
+    setCampaignFieldErrors({});
     setTab("create");
+  }
+
+  function validateCampaignStep(all = false) {
+    const errors: Record<string, string> = {};
+    const sections = all ? [0, 1, 2] : [campaignStep];
+    if (sections.includes(0)) {
+      if (campaignForm.title.trim().length < 3) errors.title = "Enter a title with at least 3 characters.";
+      if (campaignForm.description.trim().length < 20) errors.description = "Add at least 20 characters of helpful campaign detail.";
+    }
+    if (sections.includes(1)) {
+      if (campaignForm.location.trim().length < 2) errors.location = "Enter the distribution or event location.";
+      if (!campaignForm.event_date) errors.event_date = "Choose an event date.";
+      if (!campaignForm.start_time || !campaignForm.end_time || campaignForm.end_time <= campaignForm.start_time) errors.end_time = "The end time must be later than the start time.";
+    }
+    if (sections.includes(2)) {
+      if (!Number.isInteger(Number(campaignForm.meal_target)) || Number(campaignForm.meal_target) < 0) errors.meal_target = "Enter a whole number of 0 or more.";
+      if (!Number.isInteger(Number(campaignForm.required_volunteers)) || Number(campaignForm.required_volunteers) < 0) errors.required_volunteers = "Enter a whole number of 0 or more.";
+      if (campaignForm.contact_details.trim().length < 3) errors.contact_details = "Add a phone number or email organizers can use.";
+    }
+    setCampaignFieldErrors(errors);
+    return Object.keys(errors).length === 0;
   }
 
   async function submitForReview(campaignId: string) {
@@ -273,6 +311,7 @@ export function OrganizerDashboardPage() {
                   <Card className="p-4" key={label}><Icon aria-hidden="true" className="text-forest-secondary" size={20} /><p className="mt-3 text-xs font-bold uppercase text-ink/50">{label}</p><p className="mt-1 font-display text-2xl text-forest">{String(value)}</p></Card>
                 ))}
               </div>
+              {campaigns.length ? <Card><h2 className="font-display text-2xl text-forest">Distribution progress</h2><p className="mt-1 text-sm text-ink/60">Confirmed meals compared with each campaign target.</p><div className="mt-5 grid gap-4">{campaigns.slice(0, 5).map((campaign) => <div key={campaign.id}><div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span className="font-semibold text-forest">{campaign.title}</span><span className="text-ink/60">{campaign.confirmed_meals_distributed.toLocaleString()} / {campaign.meal_target.toLocaleString()} meals</span></div><ProgressBar label={`${campaign.title}: ${campaign.confirmed_meals_distributed} of ${campaign.meal_target} meals`} value={campaign.meal_target ? campaign.confirmed_meals_distributed / campaign.meal_target * 100 : 0} size="sm" /></div>)}</div></Card> : <Card><h2 className="font-display text-xl text-forest">Your campaign overview</h2><p className="mt-2 text-sm text-ink/65">Create your first campaign to track its meal distribution progress here.</p><Button className="mt-4" onClick={() => setTab("create")} size="sm" type="button">Create campaign</Button></Card>}
               {!organization ? <Card><h2 className="font-display text-xl text-forest">Complete your organization profile</h2><p className="mt-2 text-sm text-ink/65">A verified organization is required before you can create campaigns.</p><Button className="mt-4" onClick={() => setTab("profile")} size="sm" type="button">Set up organization</Button></Card> : null}
             </div>
           ) : null}
@@ -306,22 +345,51 @@ export function OrganizerDashboardPage() {
           {!isLoading && tab === "create" ? (
             <Card>
               <h2 className="font-display text-2xl text-forest">{editingCampaign ? "Edit campaign" : "Create campaign"}</h2>
-              <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveCampaign(event)}>
-                <label className={labelClass}>Campaign title<input className={fieldClass} maxLength={140} minLength={3} required value={campaignForm.title} onChange={(event) => setCampaignForm({ ...campaignForm, title: event.target.value })} /></label>
-                <label className={labelClass}>Campaign category<select className={fieldClass} value={campaignForm.category} onChange={(event) => setCampaignForm({ ...campaignForm, category: event.target.value })}>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
-                <label className={`sm:col-span-2 ${labelClass}`}>Description<textarea className={`${fieldClass} min-h-28 resize-y`} maxLength={5000} minLength={20} required value={campaignForm.description} onChange={(event) => setCampaignForm({ ...campaignForm, description: event.target.value })} /></label>
-                <label className={labelClass}>Cover image<input className={fieldClass} accept="image/jpeg,image/png,image/webp" type="file" onChange={(event) => setCoverFile(event.target.files?.[0] ?? null)} /></label>
-                <label className={labelClass}>Location<input className={fieldClass} maxLength={240} required value={campaignForm.location} onChange={(event) => setCampaignForm({ ...campaignForm, location: event.target.value })} /></label>
-                <label className={labelClass}>City<select className={fieldClass} value={campaignForm.city} onChange={(event) => setCampaignForm({ ...campaignForm, city: event.target.value })}>{cities.map((city) => <option key={city}>{city}</option>)}</select></label>
-                <label className={labelClass}>Event date<input className={fieldClass} required type="date" value={campaignForm.event_date} onChange={(event) => setCampaignForm({ ...campaignForm, event_date: event.target.value })} /></label>
-                <label className={labelClass}>Start time<input className={fieldClass} required type="time" value={campaignForm.start_time} onChange={(event) => setCampaignForm({ ...campaignForm, start_time: event.target.value })} /></label>
-                <label className={labelClass}>End time<input className={fieldClass} required type="time" value={campaignForm.end_time} onChange={(event) => setCampaignForm({ ...campaignForm, end_time: event.target.value })} /></label>
-                <label className={labelClass}>Meal target<input className={fieldClass} max={1000000} min={0} required type="number" value={campaignForm.meal_target} onChange={(event) => setCampaignForm({ ...campaignForm, meal_target: Number(event.target.value) })} /></label>
-                <label className={labelClass}>Required volunteers<input className={fieldClass} max={100000} min={0} required type="number" value={campaignForm.required_volunteers} onChange={(event) => setCampaignForm({ ...campaignForm, required_volunteers: Number(event.target.value) })} /></label>
-                <label className={`sm:col-span-2 ${labelClass}`}>Required resources<textarea className={`${fieldClass} min-h-20 resize-y`} maxLength={3000} value={campaignForm.required_resources} onChange={(event) => setCampaignForm({ ...campaignForm, required_resources: event.target.value })} /></label>
-                <label className={labelClass}>Contact details<input className={fieldClass} maxLength={500} required value={campaignForm.contact_details} onChange={(event) => setCampaignForm({ ...campaignForm, contact_details: event.target.value })} /></label>
-                <label className={labelClass}>Campaign visibility<select className={fieldClass} value="private" disabled><option value="private">Private until approved</option></select></label>
-                <div className="flex gap-2 sm:col-span-2"><Button disabled={saving} type="submit">{saving ? "Saving..." : editingCampaign ? "Save changes" : "Create draft"}</Button>{editingCampaign ? <Button onClick={() => { setEditingCampaign(null); setCampaignForm(emptyCampaign); }} type="button" variant="secondary">Cancel edit</Button> : null}</div>
+              <p className="mt-2 text-sm text-ink/65">Add campaign details in a few short steps. Your draft is saved on this device until you create it.</p>
+              <form className="mt-5" noValidate onSubmit={(event) => void saveCampaign(event)}>
+                <StepWizard
+                  busy={saving}
+                  onNext={() => {
+                    if (campaignStep < campaignWizardSteps.length - 1 && validateCampaignStep()) setCampaignStep((current) => current + 1);
+                  }}
+                  onStepChange={setCampaignStep}
+                  saved={Boolean(campaignDraft)}
+                  step={campaignStep}
+                  steps={campaignWizardSteps}
+                  submitLabel={editingCampaign ? "Save changes" : "Create draft"}
+                >
+                  {campaignStep === 0 ? <div className="grid gap-4 sm:grid-cols-2">
+                    <label className={labelClass}>Campaign title<input aria-invalid={Boolean(campaignFieldErrors.title)} className={fieldClass} maxLength={140} minLength={3} value={campaignForm.title} onChange={(event) => { setCampaignForm({ ...campaignForm, title: event.target.value }); setCampaignFieldErrors({ ...campaignFieldErrors, title: "" }); }} />{campaignFieldErrors.title ? <span className="mt-1 block font-normal text-red-800" role="alert">{campaignFieldErrors.title}</span> : null}</label>
+                    <label className={labelClass}>Campaign category<select className={fieldClass} value={campaignForm.category} onChange={(event) => setCampaignForm({ ...campaignForm, category: event.target.value })}>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
+                    <label className={`sm:col-span-2 ${labelClass}`}>Description<textarea aria-invalid={Boolean(campaignFieldErrors.description)} className={`${fieldClass} min-h-28 resize-y`} maxLength={5000} minLength={20} value={campaignForm.description} onChange={(event) => { setCampaignForm({ ...campaignForm, description: event.target.value }); setCampaignFieldErrors({ ...campaignFieldErrors, description: "" }); }} />{campaignFieldErrors.description ? <span className="mt-1 block font-normal text-red-800" role="alert">{campaignFieldErrors.description}</span> : null}<span className="text-xs font-normal text-ink/55">Explain who the campaign serves and what each contribution supports.</span></label>
+                    <label className={labelClass}>Cover image<input className={fieldClass} accept="image/jpeg,image/png,image/webp" type="file" onChange={(event) => setCoverFile(event.target.files?.[0] ?? null)} /><span className="mt-1 block text-xs font-normal text-ink/55">JPG, PNG or WebP, up to 5 MB.</span></label>
+                  </div> : null}
+                  {campaignStep === 1 ? <div className="grid gap-4 sm:grid-cols-2">
+                    <label className={labelClass}>Location<input aria-invalid={Boolean(campaignFieldErrors.location)} className={fieldClass} maxLength={240} value={campaignForm.location} onChange={(event) => { setCampaignForm({ ...campaignForm, location: event.target.value }); setCampaignFieldErrors({ ...campaignFieldErrors, location: "" }); }} />{campaignFieldErrors.location ? <span className="mt-1 block font-normal text-red-800" role="alert">{campaignFieldErrors.location}</span> : null}</label>
+                    <label className={labelClass}>City<select className={fieldClass} value={campaignForm.city} onChange={(event) => setCampaignForm({ ...campaignForm, city: event.target.value })}>{cities.map((city) => <option key={city}>{city}</option>)}</select></label>
+                    <label className={labelClass}>Event date<input aria-invalid={Boolean(campaignFieldErrors.event_date)} className={fieldClass} type="date" value={campaignForm.event_date} onChange={(event) => { setCampaignForm({ ...campaignForm, event_date: event.target.value }); setCampaignFieldErrors({ ...campaignFieldErrors, event_date: "" }); }} />{campaignFieldErrors.event_date ? <span className="mt-1 block font-normal text-red-800" role="alert">{campaignFieldErrors.event_date}</span> : null}</label>
+                    <label className={labelClass}>Start time<input className={fieldClass} type="time" value={campaignForm.start_time} onChange={(event) => setCampaignForm({ ...campaignForm, start_time: event.target.value })} /></label>
+                    <label className={labelClass}>End time<input aria-invalid={Boolean(campaignFieldErrors.end_time)} className={fieldClass} type="time" value={campaignForm.end_time} onChange={(event) => { setCampaignForm({ ...campaignForm, end_time: event.target.value }); setCampaignFieldErrors({ ...campaignFieldErrors, end_time: "" }); }} />{campaignFieldErrors.end_time ? <span className="mt-1 block font-normal text-red-800" role="alert">{campaignFieldErrors.end_time}</span> : null}</label>
+                  </div> : null}
+                  {campaignStep === 2 ? <div className="grid gap-4 sm:grid-cols-2">
+                    <label className={labelClass}>Meal target<input aria-invalid={Boolean(campaignFieldErrors.meal_target)} className={fieldClass} max={1000000} min={0} type="number" value={campaignForm.meal_target} onChange={(event) => { setCampaignForm({ ...campaignForm, meal_target: Number(event.target.value) }); setCampaignFieldErrors({ ...campaignFieldErrors, meal_target: "" }); }} />{campaignFieldErrors.meal_target ? <span className="mt-1 block font-normal text-red-800" role="alert">{campaignFieldErrors.meal_target}</span> : null}</label>
+                    <label className={labelClass}>Required volunteers<input aria-invalid={Boolean(campaignFieldErrors.required_volunteers)} className={fieldClass} max={100000} min={0} type="number" value={campaignForm.required_volunteers} onChange={(event) => { setCampaignForm({ ...campaignForm, required_volunteers: Number(event.target.value) }); setCampaignFieldErrors({ ...campaignFieldErrors, required_volunteers: "" }); }} />{campaignFieldErrors.required_volunteers ? <span className="mt-1 block font-normal text-red-800" role="alert">{campaignFieldErrors.required_volunteers}</span> : null}</label>
+                    <label className={`sm:col-span-2 ${labelClass}`}>Required resources<textarea className={`${fieldClass} min-h-20 resize-y`} maxLength={3000} value={campaignForm.required_resources} onChange={(event) => setCampaignForm({ ...campaignForm, required_resources: event.target.value })} /><span className="text-xs font-normal text-ink/55">List supplies, food, equipment or other needs.</span></label>
+                    <label className={labelClass}>Contact details<input aria-invalid={Boolean(campaignFieldErrors.contact_details)} className={fieldClass} maxLength={500} value={campaignForm.contact_details} onChange={(event) => { setCampaignForm({ ...campaignForm, contact_details: event.target.value }); setCampaignFieldErrors({ ...campaignFieldErrors, contact_details: "" }); }} />{campaignFieldErrors.contact_details ? <span className="mt-1 block font-normal text-red-800" role="alert">{campaignFieldErrors.contact_details}</span> : null}</label>
+                    <label className={labelClass}>Campaign visibility<select className={fieldClass} value="private" disabled><option value="private">Private until approved</option></select></label>
+                  </div> : null}
+                  {campaignStep === 3 ? <div className="grid gap-3 rounded-xl bg-cream p-5 text-sm">
+                    <h3 className="font-display text-xl text-forest">Review campaign draft</h3>
+                    <p><strong>{campaignForm.title || "Campaign title"}</strong> · {campaignForm.category}</p>
+                    <p>{campaignForm.description || "Add a campaign description before continuing."}</p>
+                    <p>{campaignForm.location || "Location"} · {campaignForm.city} · {campaignForm.event_date || "Date to be selected"}</p>
+                    <p>{campaignForm.start_time} to {campaignForm.end_time}</p>
+                    <p>{Number(campaignForm.meal_target).toLocaleString()} meal target · {Number(campaignForm.required_volunteers).toLocaleString()} volunteer places</p>
+                    <p><strong>Contact:</strong> {campaignForm.contact_details || "Not entered"}</p>
+                    <p className="text-xs leading-5 text-ink/60">The campaign is saved as a private draft. It will not be visible to the public until an administrator approves it.</p>
+                  </div> : null}
+                </StepWizard>
+                {editingCampaign ? <Button className="mt-3" onClick={() => { setEditingCampaign(null); setCampaignForm(emptyCampaign); setCampaignStep(0); }} type="button" variant="secondary">Cancel edit</Button> : null}
               </form>
             </Card>
           ) : null}

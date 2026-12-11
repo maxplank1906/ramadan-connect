@@ -338,16 +338,26 @@ export async function getMyReceipt(userId: string, referenceCode: string): Promi
   return { data: null, error: null };
 }
 
-/** Used by the organizer workspace (legacy contributions table). */
+/** Loads in-kind offers for the organizer workspace. */
 export async function listCampaignContributions(campaignIds: string[]): Promise<ServiceResult<ContributionRecord[]>> {
   if (!supabase) return { data: null, error: "Supabase is not configured." };
   if (!campaignIds.length) return { data: [], error: null };
   const { data, error } = await supabase
-    .from("contributions")
-    .select("*")
+    .from("in_kind_contributions")
+    .select("id,campaign_id,description,status,created_at")
     .in("campaign_id", campaignIds)
     .order("created_at", { ascending: false });
   return error
-    ? { data: null, error: getSupabaseErrorMessage(error, "Contributions could not be loaded.") }
-    : { data: (data ?? []) as ContributionRecord[], error: null };
+    ? { data: null, error: getSupabaseErrorMessage(error, "In-kind offers could not be loaded.") }
+    : {
+        data: (data ?? []).map((row) => ({
+          id: row.id,
+          campaign_id: row.campaign_id ?? "",
+          amount_pkr: null,
+          resource_description: row.description,
+          status: row.status,
+          created_at: row.created_at,
+        })),
+        error: null,
+      };
 }

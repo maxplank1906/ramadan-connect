@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
-import { ChevronDown, HandHeart, LayoutDashboard, Menu, MoonStar, ShieldCheck, Building2, UserRound, X } from "lucide-react";
+import { ChevronDown, HandHeart, LayoutDashboard, Menu, MoonStar, ShieldCheck, Building2, UserRound, UsersRound, X } from "lucide-react";
 import { buttonClassNames } from "../ui/buttonStyles";
 import { useAuth } from "../../features/auth/AuthProvider";
 import { SignOutButton } from "../../features/auth/components/SignOutButton";
@@ -49,6 +49,8 @@ function AccountMenu() {
 
   const links = [
     ...(!roles.includes("admin") && !roles.includes("organizer") ? [{ to: "/dashboard", label: "My dashboard", icon: LayoutDashboard }] : []),
+    ...(roles.includes("donor") ? [{ to: "/donor", label: "Giving dashboard", icon: HandHeart }] : []),
+    ...(roles.includes("volunteer") ? [{ to: "/volunteer", label: "Volunteer dashboard", icon: UsersRound }] : []),
     ...(roles.includes("organizer") ? [{ to: "/organizer", label: "Organizer workspace", icon: Building2 }] : []),
     ...(roles.includes("admin") ? [{ to: "/admin", label: "Admin console", icon: ShieldCheck }] : []),
     { to: "/my-giving", label: "My giving & receipts", icon: HandHeart },

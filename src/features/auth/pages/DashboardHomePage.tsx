@@ -4,12 +4,15 @@ import { DemoBadge } from "../../../components/ui/DemoBadge";
 import { activityLabels } from "../authSchemas";
 import { useAuth } from "../AuthProvider";
 import { DashboardFrame } from "../components/DashboardFrame";
+import { OrganizerApplicationWizard } from "../components/OrganizerApplicationWizard";
 
 export function DashboardHomePage() {
   const { profile, roles, user } = useAuth();
 
   if (roles.includes("admin")) return <Navigate replace to="/admin" />;
   if (roles.includes("organizer")) return <Navigate replace to="/organizer" />;
+  if (roles.includes("volunteer")) return <Navigate replace to="/volunteer" />;
+  if (roles.includes("donor")) return <Navigate replace to="/donor" />;
 
   return (
     <DashboardFrame
@@ -18,9 +21,12 @@ export function DashboardHomePage() {
       title={`Welcome${profile?.full_name ? `, ${profile.full_name.split(" ")[0]}` : ""}`}
     >
       {profile?.organizer_status === "pending" ? (
-        <p className="mb-5 rounded-md border border-gold/50 bg-cream px-4 py-3 text-sm leading-6 text-ink/75" role="status">
-          Organizer access is pending review. You can explore public drives while an administrator reviews the request.
-        </p>
+        <>
+          <p className="mb-5 rounded-md border border-gold/50 bg-cream px-4 py-3 text-sm leading-6 text-ink/75" role="status">
+            Organizer access is pending review. You can explore public drives while an administrator reviews the request.
+          </p>
+          <OrganizerApplicationWizard />
+        </>
       ) : null}
       <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
         <Card>

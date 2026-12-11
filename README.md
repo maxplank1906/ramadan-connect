@@ -7,7 +7,7 @@ This repository is an implementation workspace for a React frontend, Supabase ba
 ## Current State
 
 - The React/Vite frontend is implemented.
-- Authentication UI, protected routes, profile setup, organizer dashboard, and admin dashboard exist.
+- Authentication, guided profile setup, donor and volunteer workspaces, organizer dashboard, and admin dashboard are implemented.
 - Supabase environment variables are required for authentication and database operations.
 - Public campaign pages use centralized Supabase campaign services.
 - Organizer and admin operations use centralized service modules.
@@ -272,8 +272,21 @@ Before accepting real users, test:
 
 - It does not contain real user PII.
 - It should only run in development or staging.
-- It attaches demo records to the first existing development auth account.
+- It creates sign-in-ready demo accounts and sample activity.
 - It must not run against a production Supabase project.
+
+After applying all migrations, including `20261212110000_organizer_application_wizard.sql`, run `supabase/seed.sql` against the development Supabase project. The demo accounts use this shared development-only password:
+
+`RamadanDemo2027!`
+
+| Role | Email |
+| --- | --- |
+| Donor | `seed.donor.1@ramadan-connect.invalid` |
+| Volunteer | `seed.volunteer@ramadan-connect.invalid` |
+| Organizer | `seed.organizer.1@ramadan-connect.invalid` |
+| Administrator | `seed.admin@ramadan-connect.invalid` |
+
+The seed script confirms these reserved `.invalid` addresses directly for development; do not reuse this password or these accounts outside a local/demo project.
 
 Legacy demo campaign components remain in the workspace and should be removed or isolated before production launch.
 

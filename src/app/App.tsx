@@ -33,6 +33,14 @@ const DashboardHomePage = lazy(async () => {
   const module = await import("../features/auth/pages/DashboardHomePage");
   return { default: module.DashboardHomePage };
 });
+const DonorDashboardPage = lazy(async () => {
+  const module = await import("../features/auth/pages/DonorDashboardPage");
+  return { default: module.DonorDashboardPage };
+});
+const VolunteerDashboardPage = lazy(async () => {
+  const module = await import("../features/auth/pages/VolunteerDashboardPage");
+  return { default: module.VolunteerDashboardPage };
+});
 const OrganizerDashboardPage = lazy(async () => {
   const module = await import("../features/auth/pages/OrganizerDashboardPage");
   return { default: module.OrganizerDashboardPage };
@@ -81,6 +89,12 @@ export function App() {
           <Route element={<RequireAuth />}>
             <Route path="profile-setup" element={<ProfileSetupPage />} />
             <Route path="dashboard" element={<DashboardHomePage />} />
+            <Route element={<RequireRole role="donor" />}>
+              <Route path="donor" element={<DonorDashboardPage />} />
+            </Route>
+            <Route element={<RequireRole role="volunteer" />}>
+              <Route path="volunteer" element={<VolunteerDashboardPage />} />
+            </Route>
             <Route path="my-giving" element={<MyGivingPage />} />
             <Route path="receipts/:reference" element={<ReceiptPage />} />
             <Route element={<RequireRole role="organizer" />}>

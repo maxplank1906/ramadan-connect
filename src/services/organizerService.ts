@@ -15,34 +15,38 @@ export interface OrganizerWorkspace {
 
 export async function getOrganizerWorkspace(userId: string): Promise<{ data: OrganizerWorkspace | null; error: string | null }> {
   if (!supabase) return { data: null, error: "Supabase is not configured." };
-  const organizationResult = await getOwnOrganization(userId);
-  if (organizationResult.error) return { data: null, error: organizationResult.error };
+  try {
+    const organizationResult = await getOwnOrganization(userId);
+    if (organizationResult.error) return { data: null, error: organizationResult.error };
 
-  const campaignResult = await listOwnCampaigns(userId);
-  if (campaignResult.error) return { data: null, error: campaignResult.error };
+    const campaignResult = await listOwnCampaigns(userId);
+    if (campaignResult.error) return { data: null, error: campaignResult.error };
 
-  const campaigns = campaignResult.data ?? [];
-  const campaignIds = campaigns.map((campaign) => campaign.id);
-  const [registrationsResult, applicationsResult, contributionsResult, donationsResult] = await Promise.all([
-    listCampaignVolunteerRegistrations(campaignIds),
-    listCampaignVolunteerApplications(campaignIds),
-    listCampaignContributions(campaignIds),
-    listCampaignDonations(campaignIds),
-  ]);
-  if (registrationsResult.error) return { data: null, error: registrationsResult.error };
-  if (applicationsResult.error) return { data: null, error: applicationsResult.error };
-  if (contributionsResult.error) return { data: null, error: contributionsResult.error };
-  if (donationsResult.error) return { data: null, error: donationsResult.error };
+    const campaigns = campaignResult.data ?? [];
+    const campaignIds = campaigns.map((campaign) => campaign.id);
+    const [registrationsResult, applicationsResult, contributionsResult, donationsResult] = await Promise.all([
+      listCampaignVolunteerRegistrations(campaignIds),
+      listCampaignVolunteerApplications(campaignIds),
+      listCampaignContributions(campaignIds),
+      listCampaignDonations(campaignIds),
+    ]);
+    if (registrationsResult.error) return { data: null, error: registrationsResult.error };
+    if (applicationsResult.error) return { data: null, error: applicationsResult.error };
+    if (contributionsResult.error) return { data: null, error: contributionsResult.error };
+    if (donationsResult.error) return { data: null, error: donationsResult.error };
 
-  return {
-    data: {
-      organization: organizationResult.data,
-      campaigns,
-      registrations: registrationsResult.data ?? [],
-      volunteerApplications: applicationsResult.data ?? [],
-      contributions: contributionsResult.data ?? [],
-      donations: donationsResult.data ?? [],
-    },
-    error: null,
-  };
+    return {
+      data: {
+        organization: organizationResult.data,
+        campaigns,
+        registrations: registrationsResult.data ?? [],
+        volunteerApplications: applicationsResult.data ?? [],
+        contributions: contributionsResult.data ?? [],
+        donations: donationsResult.data ?? [],
+      },
+      error: null,
+    };
+  } catch {
+    return { data: null, error: "We could not reach Supabase to load the organizer workspace. Check the connection and try again." };
+  }
 }

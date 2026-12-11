@@ -63,4 +63,4 @@ export type LoginValues = z.infer<typeof loginSchema>;
 export type ProfileSetupValues = z.infer<typeof profileSetupSchema>;
 export type RequestedActivity = (typeof activityValues)[number];
 export type PreferredCity = (typeof cityValues)[number];
-export type AppRole = "organizer" | "admin";
+export type AppRole = "donor" | "volunteer" | "organizer" | "admin";

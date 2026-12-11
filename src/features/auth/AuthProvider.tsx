@@ -54,7 +54,7 @@ function isRequestedActivity(value: string): value is RequestedActivity {
 }
 
 function isAppRole(value: string): value is AppRole {
-  return value === "organizer" || value === "admin";
+  return value === "donor" || value === "volunteer" || value === "organizer" || value === "admin";
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -112,9 +112,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         : [],
       organizer_status: profileRow.organizer_status,
     } as UserProfile : null);
-    setRoles((rolesResult.data ?? [])
+    const databaseRoles = (rolesResult.data ?? [])
       .map((role) => role as string)
-      .filter(isAppRole));
+      .filter(isAppRole);
+    const requestedMemberRoles = (profileRow?.requested_activities ?? [])
+      .filter((activity: string): activity is AppRole => activity === "donor" || activity === "volunteer");
+    setRoles([...new Set([...databaseRoles, ...requestedMemberRoles])]);
     setAccountError(null);
     setIsLoading(false);
   }

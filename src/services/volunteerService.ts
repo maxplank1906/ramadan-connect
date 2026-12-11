@@ -32,6 +32,15 @@ export interface MyVolunteerApplication {
   campaignTitle: string;
 }
 
+export interface OpenVolunteerOpportunity extends VolunteerOpportunity {
+  campaign_id: string;
+  campaignTitle: string;
+  city: string;
+  eventDate: string;
+  mealTarget: number;
+  mealsDistributed: number;
+}
+
 export interface OrganizerVolunteerApplication {
   id: string;
   campaign_id: string;
@@ -108,6 +117,49 @@ export async function listMyVolunteerApplications(userId: string): Promise<Servi
       campaignId: row.volunteer_opportunities?.campaign_id ?? null,
       campaignTitle: row.volunteer_opportunities?.campaigns?.title ?? "Campaign no longer listed",
     })),
+    error: null,
+  };
+}
+
+export async function listOpenVolunteerOpportunities(): Promise<ServiceResult<OpenVolunteerOpportunity[]>> {
+  if (!supabase) return { data: null, error: "Supabase is not configured." };
+  const [opportunities, availability] = await Promise.all([
+    supabase
+      .from("volunteer_opportunities")
+      .select("id,campaign_id,title,description,slots,status,starts_at,ends_at,campaigns!inner(title,city,event_date,status,visibility,meal_target,confirmed_meals_distributed)")
+      .eq("status", "open")
+      .eq("campaigns.status", "Published")
+      .eq("campaigns.visibility", "public")
+      .order("starts_at", { ascending: true }),
+    supabase.from("volunteer_opportunity_availability").select("opportunity_id,remaining"),
+  ]);
+  if (opportunities.error) return { data: null, error: getSupabaseErrorMessage(opportunities.error, "Open volunteer shifts could not be loaded.") };
+  if (availability.error) return { data: null, error: getSupabaseErrorMessage(availability.error, "Volunteer availability could not be loaded.") };
+  type Row = {
+    id: string; campaign_id: string; title: string; description: string; slots: number;
+    starts_at: string | null; ends_at: string | null;
+    campaigns: { title: string; city: string; event_date: string; meal_target: number; confirmed_meals_distributed: number } | null;
+  };
+  const remaining = new Map((availability.data ?? []).map((row) => [row.opportunity_id as string, Number(row.remaining)]));
+  return {
+    data: ((opportunities.data ?? []) as unknown as Row[])
+      .filter((row) => row.campaigns !== null)
+      .map((row) => ({
+        id: row.id,
+        campaign_id: row.campaign_id,
+        title: row.title,
+        description: row.description,
+        slots: row.slots,
+        remaining: remaining.get(row.id) ?? row.slots,
+        starts_at: row.starts_at,
+        ends_at: row.ends_at,
+        campaignTitle: row.campaigns?.title ?? "Campaign",
+        city: row.campaigns?.city ?? "",
+        eventDate: row.campaigns?.event_date ?? "",
+        mealTarget: Number(row.campaigns?.meal_target ?? 0),
+        mealsDistributed: Number(row.campaigns?.confirmed_meals_distributed ?? 0),
+      }))
+      .filter((opportunity) => opportunity.remaining > 0),
     error: null,
   };
 }

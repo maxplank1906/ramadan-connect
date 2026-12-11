@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Building2, Compass, LayoutDashboard, ShieldCheck, UserRound } from "lucide-react";
+import { Building2, Compass, HandHeart, LayoutDashboard, ShieldCheck, UserRound, UsersRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink } from "react-router";
 import { Breadcrumbs } from "../../../components/ui/Breadcrumbs";
@@ -42,7 +42,9 @@ export function DashboardFrame<T extends string>({
   const { profile, roles, user } = useAuth();
 
   const workspaces = [
-    ...(!roles.includes("admin") && !roles.includes("organizer") ? [{ to: "/dashboard", label: "My dashboard", icon: LayoutDashboard }] : []),
+    ...(roles.includes("donor") ? [{ to: "/donor", label: "Giving dashboard", icon: HandHeart }] : []),
+    ...(roles.includes("volunteer") ? [{ to: "/volunteer", label: "Volunteer dashboard", icon: UsersRound }] : []),
+    ...(!roles.length ? [{ to: "/dashboard", label: "My dashboard", icon: LayoutDashboard }] : []),
     ...(roles.includes("organizer") ? [{ to: "/organizer", label: "Organizer", icon: Building2 }] : []),
     ...(roles.includes("admin") ? [{ to: "/admin", label: "Admin console", icon: ShieldCheck }] : []),
   ];
