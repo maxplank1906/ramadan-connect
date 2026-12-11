@@ -27,7 +27,7 @@ export function InitiativesPage() {
   const [sort, setSort] = useState<CampaignSort>("upcoming");
   const [view, setView] = useState<CampaignView>("list");
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
-  const campaignState = usePublishedCampaigns();
+  const { state: campaignState, retry: retryCampaigns } = usePublishedCampaigns();
 
   useEffect(() => {
     setPageSize(PAGE_SIZE);
@@ -120,7 +120,9 @@ export function InitiativesPage() {
 
       <div className="mt-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <p aria-live="polite" className="text-sm text-ink/70">
-          {campaignState.status === "ready" ? `${sortedCampaigns.length} published ${sortedCampaigns.length === 1 ? "campaign" : "campaigns"} found` : "Loading published campaigns"}
+          {campaignState.status === "ready"
+            ? `${sortedCampaigns.length} published ${sortedCampaigns.length === 1 ? "campaign" : "campaigns"} found`
+            : campaignState.status === "error" ? "Published campaigns unavailable" : "Loading published campaigns"}
         </p>
         <CampaignViewToggle onChange={setView} value={view} />
       </div>
@@ -132,7 +134,14 @@ export function InitiativesPage() {
           </div>
         ) : null}
 
-        {campaignState.status === "error" ? <ErrorMessage message={campaignState.message} /> : null}
+        {campaignState.status === "error" ? (
+          <div className="grid gap-4">
+            <ErrorMessage message={campaignState.message} title="Campaigns could not be loaded" />
+            <div>
+              <Button onClick={retryCampaigns} type="button" variant="secondary">Try again</Button>
+            </div>
+          </div>
+        ) : null}
 
         {campaignState.status === "ready" && sortedCampaigns.length === 0 ? (
           <CampaignEmptyState onClear={clearFilters} />

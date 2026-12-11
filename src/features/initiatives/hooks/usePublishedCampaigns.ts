@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { listPublishedCampaigns } from "../data/campaignRepository";
 import type { DemoCampaign } from "../../campaigns/demoCampaigns";
 
@@ -9,9 +9,12 @@ type CampaignState =
 
 export function usePublishedCampaigns() {
   const [state, setState] = useState<CampaignState>({ status: "loading" });
+  const [reloadKey, setReloadKey] = useState(0);
+  const retry = useCallback(() => setReloadKey((current) => current + 1), []);
 
   useEffect(() => {
     let isMounted = true;
+    setState({ status: "loading" });
 
     listPublishedCampaigns()
       .then((campaigns) => {
@@ -21,14 +24,17 @@ export function usePublishedCampaigns() {
       })
       .catch(() => {
         if (isMounted) {
-          setState({ status: "error", message: "Campaigns could not be loaded. Please try again." });
+          setState({
+            status: "error",
+            message: "Published campaigns could not be loaded from Supabase. Check the project connection and public read access, then try again.",
+          });
         }
       });
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [reloadKey]);
 
-  return state;
+  return { state, retry };
 }

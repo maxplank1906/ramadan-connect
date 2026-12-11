@@ -70,10 +70,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     activeUserId.current = userId;
     setIsLoading(true);
 
-    const [profileResult, rolesResult] = await Promise.all([
-      profileService.getProfile(userId),
-      profileService.getRoles(userId),
-    ]);
+    let profileResult: Awaited<ReturnType<typeof profileService.getProfile>>;
+    let rolesResult: Awaited<ReturnType<typeof profileService.getRoles>>;
+    try {
+      [profileResult, rolesResult] = await Promise.all([
+        profileService.getProfile(userId),
+        profileService.getRoles(userId),
+      ]);
+    } catch {
+      if (activeUserId.current !== userId) return;
+      setProfile(null);
+      setRoles([]);
+      setAccountError("We could not reach Supabase to verify your account permissions. Check the connection and try again; protected areas remain unavailable.");
+      setIsLoading(false);
+      return;
+    }
 
     if (activeUserId.current !== userId) return;
     if (profileResult.error || rolesResult.error) {
@@ -149,6 +160,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         activeUserId.current = null;
         setIsLoading(false);
       }
+    }).catch(() => {
+      if (!active) return;
+      setAccountError("Your session could not be restored because Supabase could not be reached. Please try signing in again.");
+      setSession(null);
+      setIsLoading(false);
     });
 
     return () => {
@@ -162,46 +178,74 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { error: "Authentication is not configured. Add the Supabase environment variables and apply the auth migration.", needsEmailConfirmation: false };
     }
 
-    const result = await authService.signUp(values);
-    if (result.error) return { error: result.error, needsEmailConfirmation: false };
-    if (result.data?.needsEmailConfirmation) return { error: null, needsEmailConfirmation: true };
-    if (session?.user) void loadAccount(session.user.id);
-    return { error: null, needsEmailConfirmation: false };
+    try {
+      const result = await authService.signUp(values);
+      if (result.error) return { error: friendlyAuthError(new Error(result.error)), needsEmailConfirmation: false };
+      if (result.data?.needsEmailConfirmation) return { error: null, needsEmailConfirmation: true };
+      if (session?.user) void loadAccount(session.user.id);
+      return { error: null, needsEmailConfirmation: false };
+    } catch (error) {
+      return { error: friendlyAuthError(error), needsEmailConfirmation: false };
+    }
 
   }
 
   async function signIn(values: LoginValues) {
-    const result = await authService.signIn(values);
-    return result.error ? friendlyAuthError(new Error(result.error)) : null;
+    try {
+      const result = await authService.signIn(values);
+      return result.error ? friendlyAuthError(new Error(result.error)) : null;
+    } catch (error) {
+      return friendlyAuthError(error);
+    }
   }
 
   async function resendEmailConfirmation(email: string) {
-    const result = await authService.resendEmailConfirmation(email);
-    return result.error ? friendlyAuthError(new Error(result.error)) : null;
+    try {
+      const result = await authService.resendEmailConfirmation(email);
+      return result.error ? friendlyAuthError(new Error(result.error)) : null;
+    } catch (error) {
+      return friendlyAuthError(error);
+    }
   }
 
   async function sendPasswordReset(email: string) {
-    const result = await authService.sendPasswordReset(email);
-    return result.error ? friendlyAuthError(new Error(result.error)) : null;
+    try {
+      const result = await authService.sendPasswordReset(email);
+      return result.error ? friendlyAuthError(new Error(result.error)) : null;
+    } catch (error) {
+      return friendlyAuthError(error);
+    }
   }
 
   async function updatePassword(password: string) {
     if (!session) return "Your password reset session has expired. Request a new reset link.";
-    const result = await authService.updatePassword(password);
-    return result.error ? friendlyAuthError(new Error(result.error)) : null;
+    try {
+      const result = await authService.updatePassword(password);
+      return result.error ? friendlyAuthError(new Error(result.error)) : null;
+    } catch (error) {
+      return friendlyAuthError(error);
+    }
   }
 
   async function updateProfile(values: ProfileSetupValues) {
     if (!session) return "Your session has expired. Sign in again to update your profile.";
-    const result = await profileService.updateProfile(session.user.id, values);
-    if (result.error) return friendlyAuthError(new Error(result.error));
-    await loadAccount(session.user.id);
-    return null;
+    try {
+      const result = await profileService.updateProfile(session.user.id, values);
+      if (result.error) return friendlyAuthError(new Error(result.error));
+      await loadAccount(session.user.id);
+      return null;
+    } catch (error) {
+      return friendlyAuthError(error);
+    }
   }
 
   async function signOut() {
-    const result = await authService.signOut();
-    return result.error ? friendlyAuthError(new Error(result.error)) : null;
+    try {
+      const result = await authService.signOut();
+      return result.error ? friendlyAuthError(new Error(result.error)) : null;
+    } catch (error) {
+      return friendlyAuthError(error);
+    }
   }
 
   async function refreshAccount() {
