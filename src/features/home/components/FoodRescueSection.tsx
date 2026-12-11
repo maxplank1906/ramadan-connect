@@ -20,7 +20,7 @@ export function FoodRescueSection() {
           <p className="mt-3 text-sm leading-6 text-ink/60">
             Safe handling, pickup details, and fulfillment remain the responsibility of participating organizers. This preview does not coordinate live food rescue.
           </p>
-          <Link className={`${buttonClassNames("primary", "md")} mt-6`} to="/initiatives?category=surplus">
+          <Link className={`${buttonClassNames("primary", "md")} mt-6`} to="/initiatives?category=food-rescue">
             See food rescue examples <ArrowRight aria-hidden="true" size={17} />
           </Link>
           <div className="mt-7 inline-flex items-center gap-2 rounded-full bg-cream px-3.5 py-2 text-xs font-semibold text-forest">

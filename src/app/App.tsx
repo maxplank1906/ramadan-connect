@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { Loading } from "../components/ui/Loading";
 import { AppLayout } from "./AppLayout";
 import { HomePage } from "../features/home/HomePage";

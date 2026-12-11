@@ -11,12 +11,13 @@ import {
 import { Link, useParams } from "react-router";
 import { Button } from "../../components/ui/Button";
 import { ConfirmationDialog } from "../../components/ui/ConfirmationDialog";
+import { DemoBadge } from "../../components/ui/DemoBadge";
 import { Loading } from "../../components/ui/Loading";
 import { ErrorMessage } from "../../components/ui/ErrorMessage";
 import { CampaignMap } from "../initiatives/components/CampaignMap";
 import { buttonClassNames } from "../../components/ui/buttonStyles";
 import { NotFoundPage } from "../../pages/NotFoundPage";
-import type { CampaignStatus, DemoCampaign } from "./demoCampaigns";
+import { allDemoCampaigns, type CampaignStatus, type DemoCampaign } from "./demoCampaigns";
 import { getPublishedCampaign } from "../../services/campaignService";
 import { DonationPanel } from "./DonationPanel";
 import { VolunteerPanel } from "./VolunteerPanel";
@@ -31,6 +32,7 @@ const statusStyles = {
 export function CampaignDetailPage() {
   const { campaignId } = useParams();
   const [campaign, setCampaign] = useState<DemoCampaign | null>(null);
+  const [isDemoPreview, setIsDemoPreview] = useState(false);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [loadError, setLoadError] = useState("");
   const [shareMessage, setShareMessage] = useState("");
@@ -39,6 +41,15 @@ export function CampaignDetailPage() {
 
   useEffect(() => {
     if (!campaignId) { setLoadState("missing"); return; }
+    const matchedDemo = allDemoCampaigns.find((item) => item.id === campaignId || item.slug === campaignId);
+    if (matchedDemo) {
+      setCampaign(matchedDemo);
+      setIsDemoPreview(true);
+      setLoadState("ready");
+      return;
+    }
+    setIsDemoPreview(false);
+    setLoadState("loading");
     let active = true;
     void getPublishedCampaign(campaignId).then((result) => {
       if (!active) return;

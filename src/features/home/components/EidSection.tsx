@@ -36,7 +36,7 @@ export function EidSection() {
             <p className="mt-3 text-sm leading-6 text-cream/60">
               This section describes a possible community initiative. No live campaign or distribution is currently connected.
             </p>
-            <Link className={`${buttonClassNames("secondary", "md")} mt-6 border-cream/20 bg-cream text-forest hover:bg-white`} to="/initiatives?category=eid">
+            <Link className={`${buttonClassNames("secondary", "md")} mt-6 border-cream/20 bg-cream text-forest hover:bg-white`} to="/initiatives?category=eid-support">
               Explore Eid drives <ArrowRight aria-hidden="true" size={17} />
             </Link>
             <div className="mt-8 flex items-center gap-2 text-xs text-cream/55">

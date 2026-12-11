@@ -45,6 +45,15 @@ function formatTime(time: string) {
   return new Intl.DateTimeFormat("en-PK", { hour: "numeric", minute: "2-digit" }).format(date);
 }
 
+function toSafeContactHref(contact: string): string | null {
+  const trimmed = contact.trim();
+  if (!trimmed) return null;
+  if (/^(https?:|mailto:|tel:)/i.test(trimmed)) return trimmed;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return `mailto:${trimmed}`;
+  if (/^[+\d][\d\s()-]{6,}$/.test(trimmed)) return `tel:${trimmed.replace(/[^\d+]/g, "")}`;
+  return null;
+}
+
 export function toPublicCampaign(row: CampaignRecord): DemoCampaign {
   const shifts: VolunteerShift[] = row.required_volunteers > 0 ? [{
     id: `${row.id}-shift`,
@@ -52,6 +61,7 @@ export function toPublicCampaign(row: CampaignRecord): DemoCampaign {
     time: `${formatTime(row.start_time)} to ${formatTime(row.end_time)}`,
     availableSpots: Math.max(0, row.required_volunteers),
   }] : [];
+  const safeContactHref = toSafeContactHref(row.contact_details ?? "");
 
   return {
     id: row.id,

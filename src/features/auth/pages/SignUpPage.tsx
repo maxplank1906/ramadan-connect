@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useForm } from "react-hook-form";
 import { Button } from "../../../components/ui/Button";
 import { ErrorMessage } from "../../../components/ui/ErrorMessage";
@@ -11,11 +11,19 @@ import { AuthServiceNotice } from "../components/AuthServiceNotice";
 import { ActivitySelector } from "../components/ActivitySelector";
 import { useAuth } from "../AuthProvider";
 import { cityValues, signUpSchema } from "../authSchemas";
-import type { SignUpValues } from "../authSchemas";
+import type { RequestedActivity, SignUpValues } from "../authSchemas";
+
+const validRoleParams = new Set<RequestedActivity>(["donor", "volunteer", "organizer", "assistance_seeker"]);
 
 export function SignUpPage() {
   const { isLoading, signUp, user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const roleParam = searchParams.get("role");
+  const initialActivities: RequestedActivity[] =
+    roleParam && validRoleParams.has(roleParam as RequestedActivity)
+      ? [roleParam as RequestedActivity]
+      : [];
   const [formError, setFormError] = useState("");
   const [confirmationMessage, setConfirmationMessage] = useState("");
   const form = useForm<SignUpValues>({
@@ -27,7 +35,7 @@ export function SignUpPage() {
       confirmPassword: "",
       phone: "",
       preferredCity: "Other",
-      intendedActivities: [],
+      intendedActivities: initialActivities,
     },
   });
   const selectedActivities = form.watch("intendedActivities");
