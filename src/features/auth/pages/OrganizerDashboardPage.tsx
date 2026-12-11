@@ -1,0 +1,351 @@
+import { useEffect, useState, type FormEvent } from "react";
+import type { LucideIcon } from "lucide-react";
+import {
+  Building2, CalendarDays, CircleDollarSign, LayoutDashboard, Megaphone,
+  Plus, Settings, ShieldCheck, Users, Utensils, WalletCards,
+} from "lucide-react";
+import { Link } from "react-router";
+import { Button } from "../../../components/ui/Button";
+import { Card } from "../../../components/ui/Card";
+import { ErrorMessage } from "../../../components/ui/ErrorMessage";
+import { Loading } from "../../../components/ui/Loading";
+import { getOrganizerWorkspace } from "../../../services/organizerService";
+import { saveOwnOrganization } from "../../../services/organizationService";
+import { postCampaignUpdate, saveCampaign as saveCampaignService, submitCampaignForReview, updateCampaignStatus as updateCampaignStatusService, updateDistributionProgress, uploadCampaignCover } from "../../../services/campaignMutationService";
+import { decideVolunteerRegistration } from "../../../services/volunteerService";
+import { useAuth } from "../AuthProvider";
+import { DashboardFrame } from "../components/DashboardFrame";
+
+type Tab = "overview" | "campaigns" | "create" | "volunteers" | "contributions" | "profile" | "settings";
+
+interface Organization {
+  id: string; name: string; city: string; contact_email: string; contact_phone: string | null;
+  description: string; verified: boolean;
+}
+
+interface Campaign {
+  id: string; organization_id: string; title: string; category: string; description: string;
+  cover_image_url: string | null; location: string; city: string; event_date: string;
+  start_time: string; end_time: string; meal_target: number; required_volunteers: number;
+  required_resources: string; contact_details: string; visibility: "private" | "public";
+  status: "Draft" | "Pending approval" | "Published" | "Active" | "Completed" | "Rejected" | "Cancelled";
+  confirmed_meals_distributed: number; review_note: string | null;
+}
+
+interface Registration { id: string; campaign_id: string; volunteer_id: string; status: string; message: string; created_at: string }
+interface Contribution { id: string; campaign_id: string; amount_pkr: number | null; resource_description: string; status: string; created_at: string }
+
+const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "campaigns", label: "My Campaigns", icon: Megaphone },
+  { id: "create", label: "Create Campaign", icon: Plus },
+  { id: "volunteers", label: "Volunteers", icon: Users },
+  { id: "contributions", label: "Contributions", icon: WalletCards },
+  { id: "profile", label: "Organization Profile", icon: Building2 },
+  { id: "settings", label: "Settings", icon: Settings },
+];
+
+const categories = ["Sehri", "Iftar", "Food distribution", "Ration", "Eid support", "Food rescue"];
+const cities = ["Islamabad", "Rawalpindi", "Lahore", "Karachi", "Other"];
+
+const fieldClass = "mt-2 min-h-11 w-full rounded-md border border-forest/20 bg-white px-3 text-sm text-ink outline-none focus:border-forest-secondary focus:ring-2 focus:ring-forest-secondary/20";
+const labelClass = "text-sm font-semibold text-ink";
+
+const emptyCampaign = {
+  title: "", category: "Iftar", description: "", location: "", city: "Islamabad",
+  event_date: "", start_time: "17:00", end_time: "20:00", meal_target: 100,
+  required_volunteers: 10, required_resources: "", contact_details: "", visibility: "private" as "private" | "public",
+};
+
+export function OrganizerDashboardPage() {
+  const { user, profile } = useAuth();
+  const [tab, setTab] = useState<Tab>("overview");
+  const [organization, setOrganization] = useState<Organization | null>(null);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [registrations, setRegistrations] = useState<Registration[]>([]);
+  const [contributions, setContributions] = useState<Contribution[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
+  const [campaignForm, setCampaignForm] = useState(emptyCampaign);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function loadWorkspace() {
+    if (!user) { setIsLoading(false); setError("Sign in to load this workspace."); return; }
+    setIsLoading(true); setError("");
+    const result = await getOrganizerWorkspace(user.id);
+    if (result.error || !result.data) {
+      setError(result.error ?? "The organizer workspace could not be loaded.");
+      setOrganization(null); setCampaigns([]); setRegistrations([]); setContributions([]);
+    } else {
+      setOrganization(result.data.organization as Organization | null);
+      setCampaigns(result.data.campaigns as unknown as Campaign[]);
+      setRegistrations(result.data.registrations as Registration[]);
+      setContributions(result.data.contributions as Contribution[]);
+    }
+    setIsLoading(false);
+  }
+
+  useEffect(() => { void loadWorkspace(); }, [user?.id]);
+
+  async function saveOrganization(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!user) return;
+    const form = new FormData(event.currentTarget);
+    setSaving(true); setError(""); setNotice("");
+    const values = {
+      name: String(form.get("name") ?? "").trim(), city: String(form.get("city") ?? "Islamabad"),
+      contact_email: String(form.get("contact_email") ?? "").trim(),
+      contact_phone: String(form.get("contact_phone") ?? "").trim() || null,
+      description: String(form.get("description") ?? "").trim(), owner_id: user.id,
+    };
+    const result = await saveOwnOrganization(user.id, organization as Organization | null, values);
+    if (result.error) setError(result.error);
+    else { setOrganization(result.data as Organization); setNotice("Organization profile saved."); }
+    setSaving(false);
+  }
+
+  async function saveCampaign(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!user) return;
+    if (!organization) { setError("Create an organization profile before creating campaigns."); setTab("profile"); return; }
+    setSaving(true); setError(""); setNotice("");
+
+    let coverImageUrl = editingCampaign?.cover_image_url ?? null;
+    if (coverFile) {
+      if (coverFile.size > 5 * 1024 * 1024) {
+        setError("The cover image must be 5 MB or smaller.");
+        setSaving(false);
+        return;
+      }
+      if (!["image/jpeg", "image/png", "image/webp"].includes(coverFile.type)) {
+        setError("Use a JPG, PNG, or WebP cover image.");
+        setSaving(false);
+        return;
+      }
+      const campaignId = editingCampaign?.id ?? crypto.randomUUID();
+      const upload = await uploadCampaignCover(user.id, campaignId, coverFile);
+      if (upload.error || !upload.data) {
+        setError(upload.error ?? "Cover upload failed.");
+        setSaving(false);
+        return;
+      }
+      coverImageUrl = upload.data;
+    }
+
+    const values = {
+      title: campaignForm.title,
+      category: campaignForm.category,
+      description: campaignForm.description,
+      location: campaignForm.location,
+      city: campaignForm.city,
+      event_date: campaignForm.event_date,
+      start_time: campaignForm.start_time,
+      end_time: campaignForm.end_time,
+      cover_image_url: coverImageUrl,
+      meal_target: Number(campaignForm.meal_target),
+      required_volunteers: Number(campaignForm.required_volunteers),
+      required_resources: campaignForm.required_resources,
+      contact_details: campaignForm.contact_details,
+      visibility: "private" as "private" | "public",
+    };
+
+    const result = await saveCampaignService(
+      editingCampaign?.id ?? null,
+      user.id,
+      organization.id,
+      values,
+    );
+
+    if (result.error) setError(result.error);
+    else {
+      setNotice(editingCampaign ? "Campaign changes saved." : "Campaign created as a draft.");
+      setEditingCampaign(null); setCampaignForm(emptyCampaign); setCoverFile(null); setTab("campaigns");
+      await loadWorkspace();
+    }
+    setSaving(false);
+  }
+
+  function editCampaign(campaign: Campaign) {
+    setEditingCampaign(campaign);
+    setCampaignForm({
+      title: campaign.title, category: campaign.category, description: campaign.description,
+      location: campaign.location, city: campaign.city, event_date: campaign.event_date,
+      start_time: campaign.start_time.slice(0, 5), end_time: campaign.end_time.slice(0, 5),
+      meal_target: campaign.meal_target, required_volunteers: campaign.required_volunteers,
+      required_resources: campaign.required_resources, contact_details: campaign.contact_details,
+      visibility: campaign.visibility,
+    });
+    setTab("create");
+  }
+
+  async function submitForReview(campaignId: string) {
+    setSaving(true); setError("");
+    const result = await submitCampaignForReview(campaignId);
+    if (result.error) setError(result.error);
+    else { setNotice("Campaign submitted to administrators for moderation."); await loadWorkspace(); }
+    setSaving(false);
+  }
+
+  async function updateCampaignStatus(campaign: Campaign, status: "Active" | "Completed" | "Cancelled") {
+    setSaving(true); setError("");
+    const result = await updateCampaignStatusService(campaign.id, status);
+    if (result.error) setError(result.error);
+    else { setNotice(`Campaign marked ${status.toLowerCase()}.`); await loadWorkspace(); }
+    setSaving(false);
+  }
+
+  async function updateProgress(campaign: Campaign, distributed: number) {
+    setSaving(true); setError("");
+    const result = await updateDistributionProgress(campaign.id, distributed);
+    if (result.error) setError(result.error);
+    else { setNotice("Distribution progress updated."); await loadWorkspace(); }
+    setSaving(false);
+  }
+
+  async function decideVolunteer(registration: Registration, status: "accepted" | "rejected") {
+    setSaving(true); setError("");
+    const result = await decideVolunteerRegistration(registration.id, status);
+    if (result.error) setError(result.error);
+    else { setNotice(`Volunteer registration ${status}.`); await loadWorkspace(); }
+    setSaving(false);
+  }
+
+  async function postUpdate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!user) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const campaignId = String(form.get("campaign_id") ?? "");
+    const title = String(form.get("title") ?? "").trim();
+    const message = String(form.get("message") ?? "").trim();
+    if (!campaignId || !title || !message) return;
+    setSaving(true); setError("");
+    const result = await postCampaignUpdate(campaignId, user.id, title, message);
+    if (result.error) setError(result.error);
+    else { setNotice("Campaign update posted."); formElement.reset(); }
+    setSaving(false);
+  }
+
+  const activeCount = campaigns.filter((campaign) => campaign.status === "Active" || campaign.status === "Published").length;
+  const mealTarget = campaigns.reduce((sum, campaign) => sum + campaign.meal_target, 0);
+  const mealsDistributed = campaigns.reduce((sum, campaign) => sum + campaign.confirmed_meals_distributed, 0);
+  const contributionTotal = contributions.reduce((sum, contribution) => sum + (contribution.amount_pkr ?? 0), 0);
+  const pendingActions = campaigns.filter((campaign) => campaign.status === "Draft" || campaign.status === "Rejected").length + registrations.filter((item) => item.status === "pending").length;
+  const metrics: { label: string; value: string | number; icon: LucideIcon }[] = [
+    { label: "Active campaigns", value: activeCount, icon: Megaphone },
+    { label: "Total meals targeted", value: mealTarget.toLocaleString(), icon: Utensils },
+    { label: "Meals distributed", value: mealsDistributed.toLocaleString(), icon: CircleDollarSign },
+    { label: "Volunteer registrations", value: registrations.length, icon: Users },
+    { label: "Contributions received", value: `PKR ${contributionTotal.toLocaleString()}`, icon: WalletCards },
+    { label: "Pending actions", value: pendingActions, icon: CalendarDays },
+  ];
+
+  return (
+    <DashboardFrame description="Manage campaigns, volunteer coordination, and organization activity." eyebrow="Verified organizer" title="Organizer dashboard">
+      <p className="mb-5 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-900">
+        <ShieldCheck aria-hidden="true" size={17} /> Organizer verified · {profile?.preferred_city ?? ""}
+      </p>
+      {error ? <div className="mb-5"><ErrorMessage message={error} title="Workspace action failed" /></div> : null}
+      {notice ? <p aria-live="polite" className="mb-5 rounded-md border border-forest/20 bg-emerald-50 px-4 py-3 text-sm text-forest" role="status">{notice}</p> : null}
+
+      <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <nav aria-label="Organizer dashboard" className="flex gap-1 overflow-x-auto border-b border-forest/10 pb-3 lg:block lg:border-b-0 lg:pb-0">
+          {tabs.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button className={`flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-semibold lg:w-full ${tab === item.id ? "bg-forest text-white" : "text-ink/70 hover:bg-cream"}`} key={item.id} onClick={() => setTab(item.id)} type="button">
+                <Icon aria-hidden="true" size={17} /> {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <main className="min-w-0">
+          {isLoading ? <Loading label="Loading organizer workspace..." /> : null}
+
+          {!isLoading && tab === "overview" ? (
+            <div className="space-y-5">
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {metrics.map(({ label, value, icon: Icon }) => (
+                  <Card className="p-4" key={label}><Icon aria-hidden="true" className="text-forest-secondary" size={20} /><p className="mt-3 text-xs font-bold uppercase text-ink/50">{label}</p><p className="mt-1 font-display text-2xl text-forest">{String(value)}</p></Card>
+                ))}
+              </div>
+              {!organization ? <Card><h2 className="font-display text-xl text-forest">Complete your organization profile</h2><p className="mt-2 text-sm text-ink/65">A verified organization is required before you can create campaigns.</p><Button className="mt-4" onClick={() => setTab("profile")} size="sm" type="button">Set up organization</Button></Card> : null}
+            </div>
+          ) : null}
+
+          {!isLoading && tab === "campaigns" ? (
+            <div className="space-y-4">
+              {campaigns.length === 0 ? <Card><h2 className="font-display text-xl text-forest">No campaigns yet</h2><p className="mt-2 text-sm text-ink/65">Create a campaign draft to begin coordination.</p><Button className="mt-4" onClick={() => setTab("create")} size="sm" type="button">Create campaign</Button></Card> : campaigns.map((campaign) => (
+                <Card key={campaign.id}>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div><p className="text-xs font-bold uppercase text-forest-secondary">{campaign.category} · {campaign.status}</p><h2 className="mt-1 font-display text-2xl text-forest">{campaign.title}</h2><p className="mt-1 text-sm text-ink/60">{campaign.location}, {campaign.city} · {campaign.event_date}</p></div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button disabled={saving} onClick={() => editCampaign(campaign)} size="sm" type="button" variant="secondary">Edit</Button>
+                      {(campaign.status === "Draft" || campaign.status === "Rejected") ? <Button disabled={saving} onClick={() => void submitForReview(campaign.id)} size="sm" type="button">Submit for review</Button> : null}
+                    </div>
+                  </div>
+                  {campaign.review_note ? <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">Review note: {campaign.review_note}</p> : null}
+                  <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
+                    <label className={labelClass}>Confirmed meals distributed<input className={fieldClass} defaultValue={campaign.confirmed_meals_distributed} max={campaign.meal_target} min={0} type="number" onBlur={(event) => void updateProgress(campaign, Math.min(campaign.meal_target, Math.max(0, Number(event.target.value))))} /></label>
+                    <div className="flex items-end gap-2">
+                      {campaign.status === "Published" ? <Button disabled={saving} onClick={() => void updateCampaignStatus(campaign, "Active")} size="sm" type="button" variant="secondary">Mark active</Button> : null}
+                      {(campaign.status === "Active" || campaign.status === "Published") ? <Button disabled={saving} onClick={() => void updateCampaignStatus(campaign, "Completed")} size="sm" type="button" variant="secondary">Complete</Button> : null}
+                      {campaign.status !== "Completed" && campaign.status !== "Cancelled" ? <Button disabled={saving} onClick={() => void updateCampaignStatus(campaign, "Cancelled")} size="sm" type="button" variant="secondary">Cancel</Button> : null}
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          ) : null}
+
+          {!isLoading && tab === "create" ? (
+            <Card>
+              <h2 className="font-display text-2xl text-forest">{editingCampaign ? "Edit campaign" : "Create campaign"}</h2>
+              <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveCampaign(event)}>
+                <label className={labelClass}>Campaign title<input className={fieldClass} maxLength={140} minLength={3} required value={campaignForm.title} onChange={(event) => setCampaignForm({ ...campaignForm, title: event.target.value })} /></label>
+                <label className={labelClass}>Campaign category<select className={fieldClass} value={campaignForm.category} onChange={(event) => setCampaignForm({ ...campaignForm, category: event.target.value })}>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
+                <label className={`sm:col-span-2 ${labelClass}`}>Description<textarea className={`${fieldClass} min-h-28 resize-y`} maxLength={5000} minLength={20} required value={campaignForm.description} onChange={(event) => setCampaignForm({ ...campaignForm, description: event.target.value })} /></label>
+                <label className={labelClass}>Cover image<input className={fieldClass} accept="image/jpeg,image/png,image/webp" type="file" onChange={(event) => setCoverFile(event.target.files?.[0] ?? null)} /></label>
+                <label className={labelClass}>Location<input className={fieldClass} maxLength={240} required value={campaignForm.location} onChange={(event) => setCampaignForm({ ...campaignForm, location: event.target.value })} /></label>
+                <label className={labelClass}>City<select className={fieldClass} value={campaignForm.city} onChange={(event) => setCampaignForm({ ...campaignForm, city: event.target.value })}>{cities.map((city) => <option key={city}>{city}</option>)}</select></label>
+                <label className={labelClass}>Event date<input className={fieldClass} required type="date" value={campaignForm.event_date} onChange={(event) => setCampaignForm({ ...campaignForm, event_date: event.target.value })} /></label>
+                <label className={labelClass}>Start time<input className={fieldClass} required type="time" value={campaignForm.start_time} onChange={(event) => setCampaignForm({ ...campaignForm, start_time: event.target.value })} /></label>
+                <label className={labelClass}>End time<input className={fieldClass} required type="time" value={campaignForm.end_time} onChange={(event) => setCampaignForm({ ...campaignForm, end_time: event.target.value })} /></label>
+                <label className={labelClass}>Meal target<input className={fieldClass} max={1000000} min={0} required type="number" value={campaignForm.meal_target} onChange={(event) => setCampaignForm({ ...campaignForm, meal_target: Number(event.target.value) })} /></label>
+                <label className={labelClass}>Required volunteers<input className={fieldClass} max={100000} min={0} required type="number" value={campaignForm.required_volunteers} onChange={(event) => setCampaignForm({ ...campaignForm, required_volunteers: Number(event.target.value) })} /></label>
+                <label className={`sm:col-span-2 ${labelClass}`}>Required resources<textarea className={`${fieldClass} min-h-20 resize-y`} maxLength={3000} value={campaignForm.required_resources} onChange={(event) => setCampaignForm({ ...campaignForm, required_resources: event.target.value })} /></label>
+                <label className={labelClass}>Contact details<input className={fieldClass} maxLength={500} required value={campaignForm.contact_details} onChange={(event) => setCampaignForm({ ...campaignForm, contact_details: event.target.value })} /></label>
+                <label className={labelClass}>Campaign visibility<select className={fieldClass} value="private" disabled><option value="private">Private until approved</option></select></label>
+                <div className="flex gap-2 sm:col-span-2"><Button disabled={saving} type="submit">{saving ? "Saving..." : editingCampaign ? "Save changes" : "Create draft"}</Button>{editingCampaign ? <Button onClick={() => { setEditingCampaign(null); setCampaignForm(emptyCampaign); }} type="button" variant="secondary">Cancel edit</Button> : null}</div>
+              </form>
+            </Card>
+          ) : null}
+
+          {!isLoading && tab === "volunteers" ? (
+            <Card><h2 className="font-display text-2xl text-forest">Volunteer registrations</h2>{registrations.length === 0 ? <p className="mt-4 text-sm text-ink/65">No volunteer registrations yet.</p> : <ul className="mt-4 divide-y divide-forest/10">{registrations.map((registration) => {
+              const campaign = campaigns.find((item) => item.id === registration.campaign_id);
+              return <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between" key={registration.id}><div><p className="font-semibold text-forest">{campaign?.title ?? "Campaign"}</p><p className="mt-1 text-sm text-ink/65">Status: {registration.status} · {registration.message || "No message"}</p></div>{registration.status === "pending" ? <div className="flex gap-2"><Button disabled={saving} onClick={() => void decideVolunteer(registration, "accepted")} size="sm" type="button">Accept</Button><Button disabled={saving} onClick={() => void decideVolunteer(registration, "rejected")} size="sm" type="button" variant="secondary">Reject</Button></div> : null}</li>;
+            })}</ul>}</Card>
+          ) : null}
+
+          {!isLoading && tab === "contributions" ? (
+            <Card><h2 className="font-display text-2xl text-forest">Contribution records</h2>{contributions.length === 0 ? <p className="mt-4 text-sm text-ink/65">No contribution records yet.</p> : <ul className="mt-4 divide-y divide-forest/10">{contributions.map((contribution) => <li className="py-4" key={contribution.id}><p className="font-semibold text-forest">{contribution.amount_pkr ? `PKR ${contribution.amount_pkr.toLocaleString()}` : contribution.resource_description || "Resource contribution"}</p><p className="mt-1 text-sm text-ink/65">{contribution.status} · {new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(contribution.created_at))}</p></li>)}</ul>}</Card>
+          ) : null}
+
+          {!isLoading && tab === "profile" ? (
+            <Card><h2 className="font-display text-2xl text-forest">Organization profile</h2><p className="mt-2 text-sm text-ink/65">Only you can edit this organization. Verification is managed by administrators.</p><form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveOrganization(event)}><label className={labelClass}>Organization name<input className={fieldClass} name="name" defaultValue={organization?.name ?? ""} minLength={2} maxLength={120} required /></label><label className={labelClass}>City<select className={fieldClass} name="city" defaultValue={organization?.city ?? profile?.preferred_city ?? "Islamabad"}>{cities.map((city) => <option key={city}>{city}</option>)}</select></label><label className={labelClass}>Contact email<input className={fieldClass} name="contact_email" defaultValue={organization?.contact_email ?? ""} required type="email" /></label><label className={labelClass}>Contact phone<input className={fieldClass} name="contact_phone" defaultValue={organization?.contact_phone ?? ""} /></label><label className={`sm:col-span-2 ${labelClass}`}>Description<textarea className={`${fieldClass} min-h-24 resize-y`} name="description" defaultValue={organization?.description ?? ""} maxLength={2000} /></label><div className="sm:col-span-2"><Button disabled={saving} type="submit">{saving ? "Saving..." : "Save organization"}</Button></div></form></Card>
+          ) : null}
+
+          {!isLoading && tab === "settings" ? (
+            <Card><h2 className="font-display text-2xl text-forest">Account settings</h2><div className="mt-4 space-y-3 text-sm text-ink/70"><p>Signed in as <strong className="text-ink">{user?.email}</strong></p><p>Organizer status: <strong className="text-ink">{profile?.organizer_status ?? "unknown"}</strong></p><Link className="inline-flex font-semibold text-forest underline underline-offset-2" to="/profile-setup">Edit personal profile</Link></div></Card>
+          ) : null}
+
+          {!isLoading && (tab === "campaigns" || tab === "volunteers") ? (
+            <Card className="mt-5"><h2 className="font-display text-xl text-forest">Campaign update</h2><form className="mt-4 grid gap-3" onSubmit={(event) => void postUpdate(event)}><label className={labelClass}>Campaign<select className={fieldClass} name="campaign_id" required><option value="">Select campaign</option>{campaigns.map((campaign) => <option key={campaign.id} value={campaign.id}>{campaign.title}</option>)}</select></label><label className={labelClass}>Update title<input className={fieldClass} name="title" required maxLength={140} /></label><label className={labelClass}>Message<textarea className={`${fieldClass} min-h-24 resize-y`} name="message" required maxLength={3000} /></label><div><Button disabled={saving} size="sm" type="submit">Post update</Button></div></form></Card>
+          ) : null}
+        </main>
+      </div>
+    </DashboardFrame>
+  );
+}
