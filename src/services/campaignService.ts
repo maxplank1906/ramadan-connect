@@ -87,7 +87,7 @@ export function toPublicCampaign(row: CampaignRecord): DemoCampaign {
     requiredContributions: row.required_resources ? row.required_resources.split(/[,\n;]/).map((item) => item.trim()).filter(Boolean) : [],
     volunteerRequirements: row.required_volunteers ? [`${row.required_volunteers} volunteer spots requested`] : [],
     availableShifts: shifts,
-    approvedContactMethod: row.contact_details ? { label: "Campaign contact", href: row.contact_details } : null,
+    approvedContactMethod: safeContactHref ? { label: "Campaign contact", href: safeContactHref } : null,
     status: campaignStatus(row.status, row.event_date),
     isPublished: row.status === "Published" && row.visibility === "public",
     coordinates: null,

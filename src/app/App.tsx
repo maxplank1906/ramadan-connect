@@ -5,7 +5,6 @@ import { AppLayout } from "./AppLayout";
 import { HomePage } from "../features/home/HomePage";
 import { InitiativesPage } from "../features/initiatives/InitiativesPage";
 import { RequireAuth, RequireRole } from "../features/auth/RouteGuards";
-import { ActionNoticePage } from "../pages/ActionNoticePage";
 import { AboutPage } from "../pages/AboutPage";
 import { HowItWorksPage } from "../pages/HowItWorksPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
@@ -48,6 +47,11 @@ const CampaignDetailPage = lazy(async () => {
   return { default: module.CampaignDetailPage };
 });
 
+function JoinRedirect() {
+  const { search } = useLocation();
+  return <Navigate replace to={`/sign-up${search}`} />;
+}
+
 export function App() {
   return (
     <BrowserRouter>
@@ -56,14 +60,13 @@ export function App() {
           <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
           <Route path="initiatives" element={<InitiativesPage />} />
-          <Route path="campaigns/new" element={<ActionNoticePage kind="campaign-create" />} />
           <Route path="campaigns/:campaignId" element={<CampaignDetailPage />} />
           <Route path="how-it-works" element={<HowItWorksPage />} />
           <Route path="about" element={<AboutPage />} />
           <Route path="sign-in" element={<LoginPage />} />
           <Route path="login" element={<LoginPage />} />
           <Route path="sign-up" element={<SignUpPage />} />
-          <Route path="join" element={<Navigate replace to="/sign-up" />} />
+          <Route path="join" element={<JoinRedirect />} />
           <Route path="forgot-password" element={<ForgotPasswordPage />} />
           <Route path="password-reset" element={<PasswordResetPage />} />
           <Route element={<RequireAuth />}>
@@ -71,6 +74,7 @@ export function App() {
             <Route path="dashboard" element={<DashboardHomePage />} />
             <Route element={<RequireRole role="organizer" />}>
               <Route path="organizer" element={<OrganizerDashboardPage />} />
+              <Route path="campaigns/new" element={<Navigate replace to="/organizer" />} />
             </Route>
             <Route element={<RequireRole role="admin" />}>
               <Route path="admin" element={<AdminDashboardPage />} />

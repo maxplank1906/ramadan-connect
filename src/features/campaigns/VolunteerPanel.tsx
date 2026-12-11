@@ -18,9 +18,10 @@ type VolunteerValues = z.infer<typeof volunteerSchema>;
 
 interface VolunteerPanelProps {
   campaign: DemoCampaign;
+  isDemo?: boolean;
 }
 
-export function VolunteerPanel({ campaign }: VolunteerPanelProps) {
+export function VolunteerPanel({ campaign, isDemo = false }: VolunteerPanelProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pendingShift, setPendingShift] = useState("");
   const [registrationStatus, setRegistrationStatus] = useState("Not submitted");
@@ -31,10 +32,14 @@ export function VolunteerPanel({ campaign }: VolunteerPanelProps) {
     defaultValues: { shiftId: "", note: "" },
   });
   useEffect(() => {
+    if (isDemo) {
+      setOpportunities(campaign.availableShifts.map((shift) => ({ id: shift.id, title: shift.label, description: "", slots: shift.availableSpots, starts_at: shift.time, ends_at: null })));
+      return;
+    }
     void listCampaignOpportunities(campaign.id).then((result) => {
       if (result.data) setOpportunities(result.data as typeof opportunities);
     });
-  }, [campaign.id]);
+  }, [campaign.id, campaign.availableShifts, isDemo]);
   const acceptingVolunteers = campaign.status === "Open" || campaign.status === "Filling fast";
 
   function reviewApplication(values: VolunteerValues) {
@@ -48,6 +53,11 @@ export function VolunteerPanel({ campaign }: VolunteerPanelProps) {
   }
 
   async function confirmPreview() {
+    if (isDemo) {
+      setRegistrationStatus("This is a demo campaign. No application was submitted.");
+      setDialogOpen(false);
+      return;
+    }
     if (!user) {
       setRegistrationStatus("Sign in to submit an application.");
       setDialogOpen(false);

@@ -1,5 +1,5 @@
 -- Fix anonymous public-read grants and tighten public privacy boundaries.
--- Apply in Supabase SQL Editor after 20261208100002_profiles_hardening.sql.
+-- Apply after 20261208100002_profiles_hardening.sql.
 
 -- 1. Restore anon SELECT grants on tables that already have public-read RLS policies.
 --    Without these grants, PostgREST returns HTTP 401 (42501 permission denied) for visitors.
@@ -10,10 +10,12 @@ grant insert, update, delete on public.volunteer_opportunities to authenticated;
 grant select on public.food_rescue_listings to anon, authenticated;
 grant insert, update, delete on public.food_rescue_listings to authenticated;
 
--- 2. Tighten public.profiles: anon should not have table-level SELECT privilege at all.
+-- 2. Public profile reads are denied by policy; also remove the table-level anon privilege.
 revoke all on public.profiles from anon;
 
--- 3. Tighten public.organizations: restrict anon to non-sensitive display columns only,
---    keeping contact_email, contact_phone, and owner_id private from anonymous reads.
+-- 3. Organizations: public clients should normally read public.public_organizations.
+--    Campaign queries embed organizations(name, verified), so anon also needs
+--    column-level access to the same presentation fields the view exposes.
+--    Contact fields and owner_id remain unreadable to anonymous visitors.
 revoke all on public.organizations from anon;
-grant select (id, name, city, description, verified, created_at) on public.organizations to anon;
+grant select (id, name, city, description, verified) on public.organizations to anon;

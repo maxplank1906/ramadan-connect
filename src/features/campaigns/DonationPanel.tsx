@@ -45,9 +45,10 @@ const contributionOptions: { value: ContributionType; label: string; description
 
 interface DonationPanelProps {
   campaign: DemoCampaign;
+  isDemo?: boolean;
 }
 
-export function DonationPanel({ campaign }: DonationPanelProps) {
+export function DonationPanel({ campaign, isDemo = false }: DonationPanelProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pendingSummary, setPendingSummary] = useState("");
   const [previewStatus, setPreviewStatus] = useState("");
@@ -77,6 +78,11 @@ export function DonationPanel({ campaign }: DonationPanelProps) {
   }
 
   async function confirmPreview() {
+    if (isDemo) {
+      setPreviewStatus("This is a demo campaign. No contribution was submitted.");
+      setDialogOpen(false);
+      return;
+    }
     if (!user) {
       setPreviewStatus("Sign in to submit a contribution offer.");
       setDialogOpen(false);

@@ -17,7 +17,7 @@ import { ErrorMessage } from "../../components/ui/ErrorMessage";
 import { CampaignMap } from "../initiatives/components/CampaignMap";
 import { buttonClassNames } from "../../components/ui/buttonStyles";
 import { NotFoundPage } from "../../pages/NotFoundPage";
-import { allDemoCampaigns, type CampaignStatus, type DemoCampaign } from "./demoCampaigns";
+import { demoCampaigns, type CampaignStatus, type DemoCampaign } from "./demoCampaigns";
 import { getPublishedCampaign } from "../../services/campaignService";
 import { DonationPanel } from "./DonationPanel";
 import { VolunteerPanel } from "./VolunteerPanel";
@@ -41,7 +41,7 @@ export function CampaignDetailPage() {
 
   useEffect(() => {
     if (!campaignId) { setLoadState("missing"); return; }
-    const matchedDemo = allDemoCampaigns.find((item) => item.id === campaignId || item.slug === campaignId);
+    const matchedDemo = demoCampaigns.find((item) => item.isPublished && (item.id === campaignId || item.slug === campaignId));
     if (matchedDemo) {
       setCampaign(matchedDemo);
       setIsDemoPreview(true);
@@ -108,6 +108,7 @@ export function CampaignDetailPage() {
         <Link className="inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-semibold text-forest hover:text-forest-secondary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-secondary" to="/initiatives">
           <ArrowLeft aria-hidden="true" size={17} /> Back to drives
         </Link>
+        {isDemoPreview ? <DemoBadge /> : null}
       </div>
 
       <div className="mt-7 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-10">
@@ -228,8 +229,8 @@ export function CampaignDetailPage() {
       </div>
 
       <div className="mt-10 grid gap-6 xl:grid-cols-2">
-        <DonationPanel campaign={campaign} />
-        <VolunteerPanel campaign={campaign} />
+        <DonationPanel campaign={campaign} isDemo={isDemoPreview} />
+        <VolunteerPanel campaign={campaign} isDemo={isDemoPreview} />
       </div>
 
       <section aria-labelledby="campaign-location-heading" className="mt-10" id="campaign-location-map">
