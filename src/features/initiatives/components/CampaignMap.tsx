@@ -2,10 +2,10 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
 import { Link } from "react-router";
-import type { DemoCampaign } from "../../campaigns/demoCampaigns";
+import type { Campaign } from "../../campaigns/types";
 
 interface CampaignMapProps {
-  campaigns: DemoCampaign[];
+  campaigns: Campaign[];
   center?: [number, number];
   zoom?: number;
 }

@@ -1,19 +1,20 @@
-import { useEffect, useState } from "react";
-import { CalendarDays, CheckCircle2, HandHeart, MapPin, Share2, ShieldCheck, Utensils } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { CalendarDays, CheckCircle2, HandHeart, Heart, MapPin, Megaphone, Share2, ShieldCheck, Utensils } from "lucide-react";
 import { useParams } from "react-router";
 import { Button } from "../../components/ui/Button";
 import { ConfirmationDialog } from "../../components/ui/ConfirmationDialog";
 import { Breadcrumbs } from "../../components/ui/Breadcrumbs";
 import { ProgressBar } from "../../components/ui/ProgressBar";
-import { DemoBadge } from "../../components/ui/DemoBadge";
+import { SampleBadge } from "../../components/ui/SampleBadge";
 import { Loading } from "../../components/ui/Loading";
 import { ErrorMessage } from "../../components/ui/ErrorMessage";
 import { CampaignMap } from "../initiatives/components/CampaignMap";
 import { buttonClassNames } from "../../components/ui/buttonStyles";
 import { NotFoundPage } from "../../pages/NotFoundPage";
-import { demoCampaigns, type CampaignStatus, type DemoCampaign } from "./demoCampaigns";
-import { getPublishedCampaign } from "../../services/campaignService";
-import { DonationPanel } from "./DonationPanel";
+import type { CampaignStatus, Campaign } from "./types";
+import { getPublishedCampaign, listCampaignUpdates, listRecentSupporters, type CampaignSupporter, type CampaignUpdate } from "../../services/campaignService";
+import { DonationCheckout } from "./checkout/DonationCheckout";
+import { pkr } from "./checkout/checkoutModel";
 import { VolunteerPanel } from "./VolunteerPanel";
 
 const statusStyles = {
@@ -25,24 +26,23 @@ const statusStyles = {
 
 export function CampaignDetailPage() {
   const { campaignId } = useParams();
-  const [campaign, setCampaign] = useState<DemoCampaign | null>(null);
-  const [isDemoPreview, setIsDemoPreview] = useState(false);
+  const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [supporters, setSupporters] = useState<CampaignSupporter[]>([]);
+  const [updates, setUpdates] = useState<CampaignUpdate[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [loadError, setLoadError] = useState("");
   const [shareMessage, setShareMessage] = useState("");
   const [shareError, setShareError] = useState("");
   const [contactDialogOpen, setContactDialogOpen] = useState(false);
 
+  const refreshActivity = useCallback(async (id: string) => {
+    const [supporterResult, updateResult] = await Promise.all([listRecentSupporters(id), listCampaignUpdates(id)]);
+    setSupporters(supporterResult.data ?? []);
+    setUpdates(updateResult.data ?? []);
+  }, []);
+
   useEffect(() => {
     if (!campaignId) { setLoadState("missing"); return; }
-    const matchedDemo = demoCampaigns.find((item) => item.isPublished && (item.id === campaignId || item.slug === campaignId));
-    if (matchedDemo) {
-      setCampaign(matchedDemo);
-      setIsDemoPreview(true);
-      setLoadState("ready");
-      return;
-    }
-    setIsDemoPreview(false);
     setLoadState("loading");
     let active = true;
     void getPublishedCampaign(campaignId).then((result) => {
@@ -50,9 +50,24 @@ export function CampaignDetailPage() {
       if (result.error) { setLoadError(result.error); setLoadState("error"); return; }
       if (!result.data) { setLoadState("missing"); return; }
       setCampaign(result.data); setLoadState("ready");
+      void refreshActivity(result.data.id);
     });
     return () => { active = false; };
-  }, [campaignId]);
+  }, [campaignId, refreshActivity]);
+
+  // Scroll to #donation / #volunteer after returning from sign-in.
+  useEffect(() => {
+    if (loadState !== "ready" || !window.location.hash) return;
+    const target = document.getElementById(window.location.hash.slice(1));
+    if (target) window.setTimeout(() => target.scrollIntoView({ behavior: "smooth", block: "start" }), 200);
+  }, [loadState]);
+
+  async function reloadTotals() {
+    if (!campaign) return;
+    const result = await getPublishedCampaign(campaign.id);
+    if (result.data) setCampaign(result.data);
+    void refreshActivity(campaign.id);
+  }
 
   if (loadState === "loading") return <div className="mx-auto max-w-7xl px-5 py-20"><Loading label="Loading campaign..." /></div>;
   if (loadState === "missing") return <NotFoundPage />;
@@ -100,7 +115,7 @@ export function CampaignDetailPage() {
     <article className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Breadcrumbs items={[{ label: "Home", to: "/" }, { label: "Explore drives", to: "/initiatives" }, { label: campaign.title }]} />
-        {isDemoPreview ? <DemoBadge /> : null}
+        {campaign.isSample ? <SampleBadge /> : null}
       </div>
 
       <div className="mt-7 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-10">
@@ -134,7 +149,7 @@ export function CampaignDetailPage() {
               <dt className="font-semibold text-ink/55">Organizer</dt>
               <dd className="mt-1 flex flex-wrap items-center gap-2 text-ink">
                 {campaign.organizer}
-                {campaign.organizerVerifiedDemo ? (
+                {campaign.organizerVerified ? (
                   <span className="inline-flex items-center gap-1 font-semibold text-forest-secondary">
                     <ShieldCheck aria-hidden="true" size={15} /> Verified organizer
                   </span>
@@ -181,7 +196,6 @@ export function CampaignDetailPage() {
               <ul className="mt-3 grid gap-2 text-sm leading-6 text-ink/75">
                 {campaign.requiredContributions.map((contribution) => <li className="flex gap-2" key={contribution}><CheckCircle2 aria-hidden="true" className="mt-1 shrink-0 text-forest-secondary" size={15} />{contribution}</li>)}
               </ul>
-              <p className="mt-2 text-xs text-ink/55">Sample requirements; confirm details with an authorized organizer in a live service.</p>
             </div>
             <div>
               <h2 className="font-display text-2xl text-forest">Volunteer requirements</h2>
@@ -196,7 +210,7 @@ export function CampaignDetailPage() {
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-forest-secondary">Take part</p>
           <h2 className="mt-2 font-display text-2xl text-forest">Choose how to help</h2>
           <div className="mt-5 grid gap-2.5">
-            <a className={buttonClassNames("gold", "md")} href="#donation"><HandHeart aria-hidden="true" size={17} />Donate or pledge</a>
+            <a className={buttonClassNames("gold", "md")} href="#donation"><HandHeart aria-hidden="true" size={17} />Donate</a>
             <a className={buttonClassNames("primary", "md")} href="#volunteer">Volunteer</a>
             <Button onClick={shareCampaign} type="button" variant="secondary"><Share2 aria-hidden="true" size={17} />Share campaign</Button>
             <Button onClick={() => setContactDialogOpen(true)} type="button" variant="secondary">Contact organizer</Button>
@@ -211,8 +225,48 @@ export function CampaignDetailPage() {
       </div>
 
       <div className="mt-10 grid gap-6 xl:grid-cols-2">
-        <DonationPanel campaign={campaign} isDemo={isDemoPreview} />
-        <VolunteerPanel campaign={campaign} isDemo={isDemoPreview} />
+        <DonationCheckout campaign={campaign} onCompleted={() => void reloadTotals()} />
+        <VolunteerPanel campaign={campaign} />
+      </div>
+
+      <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <section aria-labelledby="updates-heading" className="rounded-3xl border border-forest/8 bg-white p-7 shadow-soft">
+          <h2 className="flex items-center gap-2 font-display text-2xl text-forest" id="updates-heading"><Megaphone aria-hidden="true" className="text-ember" size={20} /> Updates from the organizer</h2>
+          {updates.length ? (
+            <ol className="mt-5 grid gap-5 border-l border-forest/12 pl-5">
+              {updates.map((update) => (
+                <li className="relative" key={update.id}>
+                  <span aria-hidden="true" className="absolute -left-[1.6rem] top-1.5 size-2.5 rotate-45 bg-gold" />
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink/45">{new Intl.DateTimeFormat("en-PK", { day: "numeric", month: "short", year: "numeric" }).format(new Date(update.created_at))}</p>
+                  <h3 className="mt-1 font-semibold text-forest">{update.title}</h3>
+                  <p className="mt-1 text-sm leading-6 text-ink/70">{update.message}</p>
+                </li>
+              ))}
+            </ol>
+          ) : <p className="mt-4 text-sm text-ink/60">The organizer has not posted updates yet.</p>}
+        </section>
+        <section aria-labelledby="supporters-heading" className="rounded-3xl border border-forest/8 bg-white p-7 shadow-soft">
+          <h2 className="flex items-center gap-2 font-display text-2xl text-forest" id="supporters-heading"><Heart aria-hidden="true" className="text-ember" size={20} /> Recent supporters</h2>
+          <p className="mt-1 text-sm text-ink/55">{campaign.donationCount.toLocaleString()} {campaign.donationCount === 1 ? "gift" : "gifts"} so far</p>
+          {supporters.length ? (
+            <ul className="mt-5 grid gap-3">
+              {supporters.map((supporter) => (
+                <li className="flex items-start gap-3" key={supporter.id}>
+                  <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gold-soft text-sm font-semibold text-forest">
+                    {supporter.is_anonymous || !supporter.display_name ? "♥" : supporter.display_name.charAt(0)}
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm">
+                    <span className="flex justify-between gap-3">
+                      <strong className="text-forest">{supporter.is_anonymous || !supporter.display_name ? "Anonymous supporter" : supporter.display_name}</strong>
+                      <span className="shrink-0 font-semibold text-ink/70">{pkr.format(supporter.amount_pkr)}</span>
+                    </span>
+                    {supporter.donor_message ? <span className="mt-0.5 block text-ink/60">“{supporter.donor_message}”</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-4 text-sm text-ink/60">Be the first to support this drive.</p>}
+        </section>
       </div>
 
       <section aria-labelledby="campaign-location-heading" className="mt-10" id="campaign-location-map">

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useForm } from "react-hook-form";
 import { Button } from "../../../components/ui/Button";
 import { ErrorMessage } from "../../../components/ui/ErrorMessage";
@@ -18,6 +18,9 @@ const validRoleParams = new Set<RequestedActivity>(["donor", "volunteer", "organ
 export function SignUpPage() {
   const { isLoading, signUp, user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectFrom = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from;
+  const returnPath = redirectFrom?.pathname?.startsWith("/") ? `${redirectFrom.pathname}${redirectFrom.search ?? ""}${redirectFrom.hash ?? ""}` : null;
   const [searchParams] = useSearchParams();
   const roleParam = searchParams.get("role");
   const initialActivities: RequestedActivity[] =
@@ -41,7 +44,7 @@ export function SignUpPage() {
   const selectedActivities = form.watch("intendedActivities");
 
   if (isLoading) return <div className="mx-auto max-w-3xl px-5 py-20 sm:px-8"><Loading label="Checking session..." /></div>;
-  if (user) return <Navigate replace to="/dashboard" />;
+  if (user) return <Navigate replace to={returnPath ?? "/dashboard"} />;
 
   async function onSubmit(values: SignUpValues) {
     setFormError("");
@@ -52,10 +55,12 @@ export function SignUpPage() {
       return;
     }
     if (result.needsEmailConfirmation) {
-      setConfirmationMessage("Check your email for a confirmation link. Your profile setup will continue after confirmation.");
+      setConfirmationMessage(returnPath
+        ? "Check your email for a confirmation link, then sign in. Your saved donation will be waiting on the drive page."
+        : "Check your email for a confirmation link. Your profile setup will continue after confirmation.");
       return;
     }
-    navigate("/profile-setup");
+    navigate(returnPath ?? "/profile-setup");
   }
 
   return (
@@ -103,7 +108,7 @@ export function SignUpPage() {
       </form>
 
       <p className="mt-6 text-sm text-ink/70">
-        Already have an account? <Link className="font-semibold text-forest underline underline-offset-2" to="/sign-in">Log in</Link>
+        Already have an account? <Link className="font-semibold text-forest underline underline-offset-2" state={location.state} to="/sign-in">Log in</Link>
       </p>
     </AuthPageShell>
   );

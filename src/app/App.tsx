@@ -42,6 +42,15 @@ const AdminDashboardPage = lazy(async () => {
   return { default: module.AdminDashboardPage };
 });
 
+const MyGivingPage = lazy(async () => {
+  const module = await import("../features/giving/MyGivingPage");
+  return { default: module.MyGivingPage };
+});
+const ReceiptPage = lazy(async () => {
+  const module = await import("../features/giving/MyGivingPage");
+  return { default: module.ReceiptPage };
+});
+
 const CampaignDetailPage = lazy(async () => {
   const module = await import("../features/campaigns/CampaignDetailPage");
   return { default: module.CampaignDetailPage };
@@ -72,6 +81,8 @@ export function App() {
           <Route element={<RequireAuth />}>
             <Route path="profile-setup" element={<ProfileSetupPage />} />
             <Route path="dashboard" element={<DashboardHomePage />} />
+            <Route path="my-giving" element={<MyGivingPage />} />
+            <Route path="receipts/:reference" element={<ReceiptPage />} />
             <Route element={<RequireRole role="organizer" />}>
               <Route path="organizer" element={<OrganizerDashboardPage />} />
               <Route path="campaigns/new" element={<Navigate replace to="/organizer" />} />

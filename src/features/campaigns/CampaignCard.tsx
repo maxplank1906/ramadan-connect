@@ -1,13 +1,12 @@
 import { ArrowUpRight, CalendarDays, MapPin, ShieldCheck } from "lucide-react";
 import { Link } from "react-router";
-import type { DemoCampaign } from "./demoCampaigns";
+import type { Campaign } from "./types";
 import { Badge } from "../../components/ui/Badge";
-import { DemoBadge } from "../../components/ui/DemoBadge";
+import { SampleBadge } from "../../components/ui/SampleBadge";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 
 interface CampaignCardProps {
-  campaign: DemoCampaign;
-  isDemo?: boolean;
+  campaign: Campaign;
 }
 
 const pkr = new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", maximumFractionDigits: 0 });
@@ -19,11 +18,11 @@ const statusTone = {
   Completed: "forest",
 } as const;
 
-export function CampaignCard({ campaign, isDemo = false }: CampaignCardProps) {
+export function CampaignCard({ campaign }: CampaignCardProps) {
   const targetMeals = campaign.targetMeals;
   const mealsDistributed = campaign.confirmedMealsDistributed ?? 0;
+  const fundingProgress = campaign.amountTarget > 0 ? (campaign.amountRaised / campaign.amountTarget) * 100 : 0;
   const progress = targetMeals && targetMeals > 0 ? (mealsDistributed / targetMeals) * 100 : 0;
-  const fundingProgress = campaign.amountTarget > 0 ? (campaign.amountPledged / campaign.amountTarget) * 100 : 0;
   const eventDate = new Intl.DateTimeFormat("en-PK", { day: "numeric", month: "short", year: "numeric" })
     .format(new Date(`${campaign.eventDate}T12:00:00`));
 
@@ -41,7 +40,7 @@ export function CampaignCard({ campaign, isDemo = false }: CampaignCardProps) {
         <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-night/55 via-transparent to-transparent" />
         <div className="absolute inset-x-4 top-4 flex items-start justify-between gap-2">
           <span className="rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-forest shadow-sm backdrop-blur">{campaign.category}</span>
-          {isDemo ? <DemoBadge /> : null}
+          {campaign.isSample ? <SampleBadge /> : null}
         </div>
         <p className="absolute bottom-3 left-4 flex items-center gap-1.5 text-sm font-semibold text-white">
           <CalendarDays aria-hidden="true" size={15} /> {eventDate}
@@ -65,7 +64,7 @@ export function CampaignCard({ campaign, isDemo = false }: CampaignCardProps) {
         </h3>
         <p className="mt-2 flex items-center gap-1.5 text-sm text-ink/65">
           {campaign.organizer}
-          {campaign.organizerVerifiedDemo ? <ShieldCheck aria-label="Verified organizer" className="text-forest-secondary" size={15} /> : null}
+          {campaign.organizerVerified ? <ShieldCheck aria-label="Verified organizer" className="text-forest-secondary" size={15} /> : null}
         </p>
         <p className="mt-1.5 flex items-start gap-1.5 text-sm leading-5 text-ink/55">
           <MapPin aria-hidden="true" className="mt-0.5 shrink-0" size={14} />
@@ -76,10 +75,10 @@ export function CampaignCard({ campaign, isDemo = false }: CampaignCardProps) {
           {campaign.amountTarget > 0 ? (
             <>
               <div className="mb-2 flex items-baseline justify-between gap-3 text-sm">
-                <span className="min-w-0 truncate"><strong className="font-display text-lg text-forest">{pkr.format(campaign.amountPledged)}</strong> <span className="text-ink/55">pledged of {pkr.format(campaign.amountTarget)}</span></span>
+                <span className="min-w-0 truncate"><strong className="font-display text-lg text-forest">{pkr.format(campaign.amountRaised)}</strong> <span className="text-ink/55">raised of {pkr.format(campaign.amountTarget)}</span></span>
                 <span className="shrink-0 font-semibold text-ember">{Math.round(fundingProgress)}%</span>
               </div>
-              <ProgressBar label={`${Math.round(fundingProgress)}% of funding goal pledged`} tone="gold" value={fundingProgress} />
+              <ProgressBar label={`${Math.round(fundingProgress)}% of funding goal raised`} tone="gold" value={fundingProgress} />
               {targetMeals ? <p className="mt-2.5 text-xs text-ink/50">{mealsDistributed.toLocaleString()} of {targetMeals.toLocaleString()} meals distributed</p> : null}
             </>
           ) : targetMeals ? (

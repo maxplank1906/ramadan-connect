@@ -13,13 +13,14 @@ import { loginSchema } from "../authSchemas";
 import type { LoginValues } from "../authSchemas";
 
 interface RedirectState {
-  from?: { pathname?: string };
+  from?: { pathname?: string; search?: string; hash?: string };
 }
 
 export function LoginPage() {
   const { accountError, isLoading, signIn, resendEmailConfirmation, user } = useAuth();
   const location = useLocation();
-  const redirectPath = (location.state as RedirectState | null)?.from?.pathname;
+  const redirectFrom = (location.state as RedirectState | null)?.from;
+  const redirectPath = redirectFrom?.pathname ? `${redirectFrom.pathname}${redirectFrom.search ?? ""}${redirectFrom.hash ?? ""}` : undefined;
   const [formError, setFormError] = useState("");
   const [confirmationMessage, setConfirmationMessage] = useState("");
   const [canResendConfirmation, setCanResendConfirmation] = useState(false);
@@ -77,7 +78,7 @@ export function LoginPage() {
         </div>
       </form>
       <p className="mt-6 text-sm text-ink/70">
-        New to Ramadan Connect? <Link className="font-semibold text-forest underline underline-offset-2" to="/sign-up">Create an account</Link>
+        New to Ramadan Connect? <Link className="font-semibold text-forest underline underline-offset-2" state={location.state} to="/sign-up">Create an account</Link>
       </p>
     </AuthPageShell>
   );

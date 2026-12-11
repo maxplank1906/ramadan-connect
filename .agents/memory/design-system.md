@@ -10,5 +10,5 @@ The app uses the "Lantern Light" concept: night-green surfaces (`lantern-glow`, 
 **How to apply:**
 - New public pages start with `PageHero` (breadcrumbs + eyebrow + title); signed-in workspaces go through `DashboardFrame` with `sections`/`activeSection`/`onSectionChange` instead of their own tab nav.
 - Use `Reveal` for scroll-in, `ProgressBar`/`AnimatedNumber` for figures, `EmptyState`, `Badge`, `useToast` for feedback.
-- Demo/sample content must stay visibly labelled (DemoBadge or copy).
-- Remote photos are Unsplash URLs; check they return 200 before using — several guessed photo IDs 404.
+- Sample campaigns must use the visible “Sample drive” badge and must not display verified-organizer status.
+- Remote campaign photos use Pexels URLs; check they return 200 before using.

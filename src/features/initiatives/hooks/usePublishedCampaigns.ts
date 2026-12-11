@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { listPublishedCampaigns } from "../data/campaignRepository";
-import type { DemoCampaign } from "../../campaigns/demoCampaigns";
+import type { Campaign } from "../../campaigns/types";
 
 type CampaignState =
   | { status: "loading" }
-  | { status: "ready"; campaigns: DemoCampaign[] }
+  | { status: "ready"; campaigns: Campaign[] }
   | { status: "error"; message: string };
 
 export function usePublishedCampaigns() {

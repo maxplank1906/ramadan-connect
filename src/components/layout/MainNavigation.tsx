@@ -51,6 +51,7 @@ function AccountMenu() {
     ...(!roles.includes("admin") && !roles.includes("organizer") ? [{ to: "/dashboard", label: "My dashboard", icon: LayoutDashboard }] : []),
     ...(roles.includes("organizer") ? [{ to: "/organizer", label: "Organizer workspace", icon: Building2 }] : []),
     ...(roles.includes("admin") ? [{ to: "/admin", label: "Admin console", icon: ShieldCheck }] : []),
+    { to: "/my-giving", label: "My giving & receipts", icon: HandHeart },
     { to: "/profile-setup", label: "Profile & preferences", icon: UserRound },
   ];
   const name = profile?.full_name || user?.email || "Account";
@@ -161,6 +162,7 @@ export function MainNavigation() {
             {user ? (
               <>
                 <Link className={buttonClassNames("secondary", "sm")} to="/dashboard">My account</Link>
+                <Link className={buttonClassNames("secondary", "sm")} to="/my-giving">My giving</Link>
                 <SignOutButton className={buttonClassNames("subtle", "sm")} />
               </>
             ) : (
