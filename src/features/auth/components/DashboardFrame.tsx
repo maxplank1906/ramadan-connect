@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { NavLink } from "react-router";
 import { Breadcrumbs } from "../../../components/ui/Breadcrumbs";
 import { useAuth } from "../AuthProvider";
+import { SignOutButton } from "./SignOutButton";
 
 export interface DashboardSection<T extends string = string> {
   id: T;
@@ -99,6 +100,7 @@ export function DashboardFrame<T extends string>({
             <div className="mt-5 grid gap-1 border-t border-white/10 pt-4">
               <NavLink className={workspaceLink} to="/initiatives"><Compass aria-hidden="true" size={17} /> Explore drives</NavLink>
               <NavLink className={workspaceLink} to="/profile-setup"><UserRound aria-hidden="true" size={17} /> Profile settings</NavLink>
+              <SignOutButton className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-red-200 transition hover:bg-red-500/15 hover:text-white disabled:opacity-60" />
             </div>
           </div>
         </div>

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router";
-import { ChevronDown, HandHeart, LayoutDashboard, LogOut, Menu, MoonStar, ShieldCheck, Building2, UserRound, X } from "lucide-react";
+import { Link, NavLink, useLocation } from "react-router";
+import { ChevronDown, HandHeart, LayoutDashboard, Menu, MoonStar, ShieldCheck, Building2, UserRound, X } from "lucide-react";
 import { buttonClassNames } from "../ui/buttonStyles";
 import { useAuth } from "../../features/auth/AuthProvider";
+import { SignOutButton } from "../../features/auth/components/SignOutButton";
 
 const navigationItems = [
   { to: "/", label: "Home", end: true },
@@ -29,11 +30,9 @@ function initialsFor(name: string | undefined, email: string | undefined) {
 }
 
 function AccountMenu() {
-  const { profile, roles, signOut, user } = useAuth();
+  const { profile, roles, user } = useAuth();
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => setOpen(false), [location.pathname]);
@@ -47,14 +46,6 @@ function AccountMenu() {
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("mousedown", onClick); document.removeEventListener("keydown", onKey); };
   }, [open]);
-
-  async function handleSignOut() {
-    setError("");
-    const result = await signOut();
-    if (result) { setError(result); return; }
-    setOpen(false);
-    navigate("/");
-  }
 
   const links = [
     ...(!roles.includes("admin") && !roles.includes("organizer") ? [{ to: "/dashboard", label: "My dashboard", icon: LayoutDashboard }] : []),
@@ -89,11 +80,8 @@ function AccountMenu() {
                 <Icon aria-hidden="true" className="text-forest-secondary" size={17} /> {label}
               </Link>
             ))}
-            <button className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-800 transition hover:bg-red-50" onClick={() => void handleSignOut()} role="menuitem" type="button">
-              <LogOut aria-hidden="true" size={17} /> Log out
-            </button>
+            <SignOutButton className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-800 transition hover:bg-red-50 disabled:opacity-60" role="menuitem" />
           </div>
-          {error ? <p className="px-4 pb-3 text-xs text-red-800" role="alert">{error}</p> : null}
         </div>
       ) : null}
     </div>
@@ -139,7 +127,10 @@ export function MainNavigation() {
           {isLoading ? (
             <span aria-label="Checking account" className="skeleton h-10 w-28 rounded-full" role="status" />
           ) : user ? (
-            <AccountMenu />
+            <>
+              <AccountMenu />
+              <SignOutButton className="flex size-10 items-center justify-center rounded-full border border-forest/12 bg-white text-ink/60 shadow-soft transition hover:border-red-200 hover:bg-red-50 hover:text-red-800 disabled:opacity-60" iconOnly />
+            </>
           ) : (
             <>
               <Link className={buttonClassNames("subtle", "sm")} to="/sign-in">Log in</Link>
@@ -167,7 +158,12 @@ export function MainNavigation() {
           ))}
           <div className="mt-3 flex flex-wrap gap-2">
             <Link className={buttonClassNames("gold", "sm")} to="/initiatives?intent=donate">Donate</Link>
-            {user ? <Link className={buttonClassNames("secondary", "sm")} to="/dashboard">My account</Link> : (
+            {user ? (
+              <>
+                <Link className={buttonClassNames("secondary", "sm")} to="/dashboard">My account</Link>
+                <SignOutButton className={buttonClassNames("subtle", "sm")} />
+              </>
+            ) : (
               <>
                 <Link className={buttonClassNames("secondary", "sm")} to="/sign-in">Log in</Link>
                 <Link className={buttonClassNames("primary", "sm")} to="/sign-up">Join</Link>
