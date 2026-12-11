@@ -67,6 +67,7 @@ profiles 1--many audit_events (actor; sensitive targets are separately restricte
 - Assistance processor: narrowly scoped role and assignment policy, with access logged. Do not equate `admin` or `organizer` with caseworker without an explicit decision.
 - Platform admin: moderation permissions for public content; no default access to assistance request content.
 - Prevent client-side writes to role grants, organization authority, audit records, or protected status fields unless a policy explicitly permits them.
+- Public organization presentation data is exposed through `public_organizations`; direct table access is limited to organization owners, active members, and platform administrators.
 
 Test policies as anonymous, ordinary authenticated user, cross-user, organization member/non-member, organizer, requester, authorized processor, and administrator. RLS tests are release gates, not optional documentation.
 

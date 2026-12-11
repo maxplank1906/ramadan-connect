@@ -72,3 +72,11 @@ Retention and incident obligations must be reviewed against the applicable juris
 ## 9. Unresolved Decisions
 
 The launch jurisdiction and legal review; requester account/reference model; authorized assistance staff and escalation route; minimum intake fields and retention/deletion schedule; authentication providers and abuse controls; moderation staffing; hosting region/plan; and operational incident ownership must be resolved before pilot. See [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+
+## 10. Development RLS Review
+
+The six migrations listed in the README were applied to the development Supabase project in order, one transaction per file. Hosted role checks passed for anonymous access, unrelated authenticated users, organization members, requesters, assigned assistance processors, and platform administrators. They confirmed that profile, role, organization-contact, and assistance records remain restricted as intended. Synthetic test accounts and records were created within transactions and rolled back; no production or real-user data was used.
+
+The review found and fixed two policy failures before hosted verification: anonymous and authenticated public reads previously exposed organization contact fields through the base table, and any active organization member could update other members' roles or status. Public reads now use a restricted `public_organizations` view; direct organization access is limited to owners, active members, and platform administrators. Membership updates are limited to organization owners and platform administrators.
+
+The development project did not have migration-history tracking configured, so successful application was verified from the resulting schema and policies. Continue to run the role checks after future policy changes and before adding pilot data.

@@ -33,6 +33,16 @@ $$;
 revoke all on function public.is_active_org_member(uuid) from public, anon, authenticated;
 grant execute on function public.is_active_org_member(uuid) to authenticated;
 
+create or replace function public.can_manage_organization_members(target_organization_id uuid)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select public.is_platform_admin() or exists (
+    select 1 from public.organizations
+    where id = target_organization_id and owner_id = auth.uid()
+  );
+$$;
+revoke all on function public.can_manage_organization_members(uuid) from public, anon, authenticated;
+grant execute on function public.can_manage_organization_members(uuid) to authenticated;
+
 create or replace function public.can_manage_real_campaign(target_campaign_id uuid)
 returns boolean language sql stable security definer set search_path = public, pg_temp as $$
   select exists (
@@ -186,9 +196,23 @@ grant select on public.admin_audit_logs to authenticated;
 -- organizations
 alter table public.organizations enable row level security;
 revoke all on public.organizations from anon;
-grant select on public.organizations to anon;
 drop policy if exists organizations_public_read on public.organizations;
-create policy organizations_public_read on public.organizations for select to anon, authenticated using (true);
+create policy organizations_public_read on public.organizations for select to anon using (true);
+drop policy if exists organizations_owner_member_admin_read on public.organizations;
+create policy organizations_owner_member_admin_read on public.organizations for select to authenticated
+  using (
+    owner_id = auth.uid()
+    or public.is_active_org_member(id)
+    or public.is_platform_admin()
+  );
+
+-- Expose only approved presentation fields to public clients. The view owner
+-- supplies access to these columns while direct table access remains restricted.
+create or replace view public.public_organizations
+with (security_barrier = true) as
+  select id, name, city, description, verified
+  from public.organizations;
+grant select on public.public_organizations to anon, authenticated;
 
 -- organization members
  drop policy if exists organization_members_self_or_admin on public.organization_members;
@@ -205,11 +229,11 @@ create policy organization_members_create_owner on public.organization_members f
   );
 drop policy if exists organization_members_update_owner on public.organization_members;
 create policy organization_members_update_owner on public.organization_members for update to authenticated
-  using (public.is_active_org_member(organization_id))
-  with check (public.is_active_org_member(organization_id));
+  using (public.can_manage_organization_members(organization_id))
+  with check (public.can_manage_organization_members(organization_id));
 drop policy if exists organization_members_delete_owner on public.organization_members;
 create policy organization_members_delete_owner on public.organization_members for delete to authenticated
-  using (public.is_active_org_member(organization_id));
+  using (public.can_manage_organization_members(organization_id));
 
 -- organizer verifications: applicants and admins only
  drop policy if exists organizer_verifications_applicant_admin on public.organizer_verifications;
