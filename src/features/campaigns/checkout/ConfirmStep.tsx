@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, ShieldCheck, Smartphone } from "lucide-react";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
-import { inKindLabels, paymentMethodLabels } from "../../../services/contributionService";
-import { chosenAmount, luhnValid, pkr, type CheckoutDraft } from "./checkoutModel";
+import { inKindLabels, paymentMethodLabels, type DonationPlan } from "../../../services/contributionService";
+import { chosenAmount, luhnValid, pkr, selectedPlanLines, type CheckoutDraft } from "./checkoutModel";
 
 interface ConfirmStepProps {
   campaignTitle: string;
   draft: CheckoutDraft;
+  plans: DonationPlan[];
   submitting: boolean;
   submitError: string;
   /** Called once the simulated confirmation succeeds. */
@@ -25,8 +26,9 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function ConfirmStep({ campaignTitle, draft, onConfirmed, submitError, submitting }: ConfirmStepProps) {
-  const amount = chosenAmount(draft);
+export function ConfirmStep({ campaignTitle, draft, plans, onConfirmed, submitError, submitting }: ConfirmStepProps) {
+  const amount = chosenAmount(draft, plans);
+  const planLines = selectedPlanLines(draft, plans);
   const [phase, setPhase] = useState<Phase>("form");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [wallet, setWallet] = useState("");
@@ -86,7 +88,10 @@ export function ConfirmStep({ campaignTitle, draft, onConfirmed, submitError, su
         <SummaryRow label="Drive" value={campaignTitle} />
         {draft.mode === "money" ? (
           <>
-            <SummaryRow label="Amount" value={pkr.format(amount)} />
+            {planLines.map(({ plan, quantity }) => (
+              <SummaryRow key={plan.id} label={`${quantity} × ${plan.name}`} value={pkr.format(plan.price_pkr * quantity)} />
+            ))}
+            <SummaryRow label="Total pledge" value={pkr.format(amount)} />
             <SummaryRow label="Method" value={draft.method ? paymentMethodLabels[draft.method] : "—"} />
             <SummaryRow label="Shown as" value={draft.anonymous ? "Anonymous supporter" : "Your first name and initial"} />
           </>

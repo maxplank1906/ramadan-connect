@@ -1,13 +1,13 @@
 import { z } from "zod";
 import type { InKindOfferType, PaymentMethod } from "../../../services/contributionService";
+import type { DonationPlan } from "../../../services/contributionService";
 
 export type CheckoutMode = "money" | "in_kind";
 export type CheckoutStep = "amount" | "details" | "confirm" | "receipt";
 
 export interface CheckoutDraft {
   mode: CheckoutMode;
-  amount: number | null;
-  customAmount: string;
+  planQuantities: Record<string, number>;
   offerType: InKindOfferType;
   itemDescription: string;
   quantity: string;
@@ -20,8 +20,7 @@ export interface CheckoutDraft {
 
 export const emptyDraft: CheckoutDraft = {
   mode: "money",
-  amount: 2500,
-  customAmount: "",
+  planQuantities: {},
   offerType: "grocery",
   itemDescription: "",
   quantity: "",
@@ -32,38 +31,32 @@ export const emptyDraft: CheckoutDraft = {
   message: "",
 };
 
-export const presetAmounts = [1000, 2500, 5000, 10000, 25000];
-export const MIN_AMOUNT = 100;
-export const MAX_AMOUNT = 5_000_000;
-
 export const pkr = new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", maximumFractionDigits: 0 });
 
-export function chosenAmount(draft: CheckoutDraft) {
-  if (draft.customAmount.trim()) return Number(draft.customAmount.replace(/[,\s]/g, ""));
-  return draft.amount ?? 0;
+export function selectedPlanLines(draft: CheckoutDraft, plans: DonationPlan[]) {
+  return plans
+    .filter((plan) => plan.active && (draft.planQuantities[plan.id] ?? 0) > 0)
+    .map((plan) => ({ plan, quantity: draft.planQuantities[plan.id] }));
 }
 
-/** Rough unit costs used only to explain what a gift covers. */
-export function impactHint(category: string, amount: number) {
-  if (!Number.isFinite(amount) || amount <= 0) return "";
-  const key = category.toLowerCase();
-  if (key.includes("ration")) {
-    const packs = Math.floor(amount / 2500);
-    return packs >= 1 ? `Covers about ${packs.toLocaleString()} family ration ${packs === 1 ? "pack" : "packs"} (PKR 2,500 each).` : "Goes towards a PKR 2,500 family ration pack.";
-  }
-  if (key.includes("eid")) {
-    const outfits = Math.floor(amount / 1200);
-    return outfits >= 1 ? `Dresses about ${outfits.toLocaleString()} ${outfits === 1 ? "child" : "children"} for Eid (PKR 1,200 each).` : "Goes towards a PKR 1,200 Eid outfit.";
-  }
-  const meals = Math.floor(amount / 300);
-  return meals >= 1 ? `Provides about ${meals.toLocaleString()} ${meals === 1 ? "meal" : "meals"} (PKR 300 each).` : "Goes towards a PKR 300 meal.";
+export function chosenAmount(draft: CheckoutDraft, plans: DonationPlan[]) {
+  return selectedPlanLines(draft, plans).reduce((sum, { plan, quantity }) => sum + plan.price_pkr * quantity, 0);
 }
 
-export const amountSchema = z.number({ error: "Enter an amount." })
-  .refine((value) => Number.isFinite(value), "Enter an amount in numbers.")
-  .refine((value) => Number.isInteger(value), "Enter a whole rupee amount.")
-  .refine((value) => value >= MIN_AMOUNT, `The smallest gift is ${pkr.format(MIN_AMOUNT)}.`)
-  .refine((value) => value <= MAX_AMOUNT, `For gifts above ${pkr.format(MAX_AMOUNT)}, contact the organizer.`);
+export function chosenMeals(draft: CheckoutDraft, plans: DonationPlan[]) {
+  return selectedPlanLines(draft, plans).reduce((sum, { plan, quantity }) => sum + plan.meals_provided * quantity, 0);
+}
+
+export function planSelectionSchema(draft: CheckoutDraft, plans: DonationPlan[]) {
+  const lines = selectedPlanLines(draft, plans);
+  const total = chosenAmount(draft, plans);
+  const invalidQuantity = lines.some(({ quantity }) => !Number.isInteger(quantity) || quantity < 1 || quantity > 50);
+  return !lines.length ? "Choose at least one donation plan."
+    : invalidQuantity ? "Choose between 1 and 50 of each plan."
+      : total > 5_000_000 ? "Donation total cannot exceed PKR 5,000,000."
+        : total < 100 ? "Donation total must be at least PKR 100."
+          : null;
+}
 
 export const inKindSchema = z.object({
   itemDescription: z.string().trim().min(3, "Describe what you would like to give.").max(500, "Keep the description under 500 characters."),

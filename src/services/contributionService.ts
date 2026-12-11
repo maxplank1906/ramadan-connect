@@ -39,8 +39,36 @@ export interface DonationReceipt {
   paymentLast4: string | null;
   isAnonymous: boolean;
   message: string | null;
+  items: DonationPlanReceiptItem[];
   status: string;
   createdAt: string;
+}
+
+export interface DonationPlan {
+  id: string;
+  campaign_id: string;
+  name: string;
+  description: string;
+  price_pkr: number;
+  meals_provided: number;
+  icon: "utensils" | "cooking-pot" | "package" | "gift" | "truck" | "droplets";
+  active: boolean;
+}
+
+export interface DonationPlanReceiptItem {
+  planName: string;
+  quantity: number;
+  unitPricePkr: number;
+  mealsProvided: number;
+}
+
+export interface CampaignDonationRecord {
+  id: string;
+  campaign_id: string;
+  amount_pkr: number;
+  status: string;
+  created_at: string;
+  items: DonationPlanReceiptItem[];
 }
 
 export interface InKindReceipt {
@@ -71,6 +99,12 @@ interface DonationRow {
   donor_message: string | null;
   status: string;
   created_at: string;
+  donation_line_items: {
+    plan_name: string;
+    quantity: number;
+    unit_price_pkr: number;
+    meals_provided: number;
+  }[] | null;
   campaigns: { title: string; organizations: { name: string } | null } | null;
 }
 
@@ -87,7 +121,7 @@ interface InKindRow {
   campaigns: { title: string; organizations: { name: string } | null } | null;
 }
 
-const DONATION_COLUMNS = "id,reference_code,campaign_id,amount_pkr,payment_method,payment_last4,is_anonymous,donor_message,status,created_at,campaigns(title,organizations(name))";
+const DONATION_COLUMNS = "id,reference_code,campaign_id,amount_pkr,payment_method,payment_last4,is_anonymous,donor_message,status,created_at,campaigns(title,organizations(name)),donation_line_items(plan_name,quantity,unit_price_pkr,meals_provided)";
 const IN_KIND_COLUMNS = "id,reference_code,campaign_id,offer_type,description,quantity,availability,status,created_at,campaigns(title,organizations(name))";
 
 function toDonationReceipt(row: DonationRow): DonationReceipt {
@@ -103,6 +137,12 @@ function toDonationReceipt(row: DonationRow): DonationReceipt {
     paymentLast4: row.payment_last4,
     isAnonymous: row.is_anonymous,
     message: row.donor_message,
+    items: (row.donation_line_items ?? []).map((item) => ({
+      planName: item.plan_name,
+      quantity: item.quantity,
+      unitPricePkr: item.unit_price_pkr,
+      mealsProvided: item.meals_provided,
+    })),
     status: row.status,
     createdAt: row.created_at,
   };
@@ -128,7 +168,7 @@ function toInKindReceipt(row: InKindRow): InKindReceipt {
 /** Records a simulated, already-confirmed checkout. No money moves. */
 export async function createCampaignDonation(input: {
   campaignId: string;
-  amountPkr: number;
+  selectedPlans: { planId: string; quantity: number }[];
   method: PaymentMethod;
   anonymous: boolean;
   message?: string;
@@ -137,7 +177,7 @@ export async function createCampaignDonation(input: {
   if (!supabase) return { data: null, error: "Supabase is not configured." };
   const { data, error } = await supabase.rpc("create_campaign_donation", {
     target_campaign_id: input.campaignId,
-    amount: input.amountPkr,
+    selected_plans: input.selectedPlans.map(({ planId, quantity }) => ({ plan_id: planId, quantity })),
     method: input.method,
     anonymous: input.anonymous,
     message: input.message?.trim() || null,
@@ -147,6 +187,101 @@ export async function createCampaignDonation(input: {
   const row = Array.isArray(data) ? data[0] : data;
   if (!row?.reference_code) return { data: null, error: "Your donation could not be recorded." };
   return { data: { referenceCode: row.reference_code as string }, error: null };
+}
+
+export async function listCampaignDonationPlans(campaignId: string): Promise<ServiceResult<DonationPlan[]>> {
+  if (!supabase) return { data: null, error: "Supabase is not configured." };
+  const { data, error } = await supabase
+    .from("campaign_donation_plans")
+    .select("id,campaign_id,name,description,price_pkr,meals_provided,icon,active")
+    .eq("campaign_id", campaignId)
+    .eq("active", true)
+    .order("created_at", { ascending: true });
+  return error
+    ? { data: null, error: getSupabaseErrorMessage(error, "Donation plans could not be loaded.") }
+    : { data: (data ?? []) as DonationPlan[], error: null };
+}
+
+export async function listOrganizerDonationPlans(campaignId: string): Promise<ServiceResult<DonationPlan[]>> {
+  if (!supabase) return { data: null, error: "Supabase is not configured." };
+  const { data, error } = await supabase
+    .from("campaign_donation_plans")
+    .select("id,campaign_id,name,description,price_pkr,meals_provided,icon,active")
+    .eq("campaign_id", campaignId)
+    .order("created_at", { ascending: true });
+  return error
+    ? { data: null, error: getSupabaseErrorMessage(error, "Campaign plans could not be loaded.") }
+    : { data: (data ?? []) as DonationPlan[], error: null };
+}
+
+export async function saveCampaignDonationPlan(input: {
+  id?: string;
+  campaignId: string;
+  name: string;
+  description: string;
+  pricePkr: number;
+  mealsProvided: number;
+  icon: DonationPlan["icon"];
+}): Promise<ServiceResult<DonationPlan>> {
+  if (!supabase) return { data: null, error: "Supabase is not configured." };
+  const values = {
+    campaign_id: input.campaignId,
+    name: input.name.trim(),
+    description: input.description.trim(),
+    price_pkr: input.pricePkr,
+    meals_provided: input.mealsProvided,
+    icon: input.icon,
+    active: true,
+  };
+  const query = input.id
+    ? supabase.from("campaign_donation_plans").update(values).eq("id", input.id).eq("campaign_id", input.campaignId)
+    : supabase.from("campaign_donation_plans").insert(values);
+  const { data, error } = await query.select("id,campaign_id,name,description,price_pkr,meals_provided,icon,active").single();
+  if (error) return { data: null, error: getSupabaseErrorMessage(error, "Donation plan could not be saved.") };
+  return { data: data as DonationPlan, error: null };
+}
+
+export async function setCampaignDonationPlanActive(planId: string, campaignId: string, active: boolean): Promise<ServiceResult<true>> {
+  if (!supabase) return { data: null, error: "Supabase is not configured." };
+  const { error } = await supabase
+    .from("campaign_donation_plans")
+    .update({ active })
+    .eq("id", planId)
+    .eq("campaign_id", campaignId);
+  return error
+    ? { data: null, error: getSupabaseErrorMessage(error, "Donation plan could not be updated.") }
+    : { data: true, error: null };
+}
+
+export async function listCampaignDonations(campaignIds: string[]): Promise<ServiceResult<CampaignDonationRecord[]>> {
+  if (!supabase) return { data: null, error: "Supabase is not configured." };
+  if (!campaignIds.length) return { data: [], error: null };
+  const { data, error } = await supabase
+    .from("donations")
+    .select("id,campaign_id,amount_pkr,status,created_at,donation_line_items(plan_name,quantity,unit_price_pkr,meals_provided)")
+    .in("campaign_id", campaignIds)
+    .order("created_at", { ascending: false });
+  if (error) return { data: null, error: getSupabaseErrorMessage(error, "Campaign donations could not be loaded.") };
+  type Row = {
+    id: string; campaign_id: string; amount_pkr: number | string; status: string; created_at: string;
+    donation_line_items: { plan_name: string; quantity: number; unit_price_pkr: number; meals_provided: number }[] | null;
+  };
+  return {
+    data: ((data ?? []) as unknown as Row[]).map((row) => ({
+      id: row.id,
+      campaign_id: row.campaign_id,
+      amount_pkr: Number(row.amount_pkr),
+      status: row.status,
+      created_at: row.created_at,
+      items: (row.donation_line_items ?? []).map((item) => ({
+        planName: item.plan_name,
+        quantity: item.quantity,
+        unitPricePkr: item.unit_price_pkr,
+        mealsProvided: item.meals_provided,
+      })),
+    })),
+    error: null,
+  };
 }
 
 export async function submitInKindContribution(input: {

@@ -8,9 +8,11 @@ import { ProgressBar } from "../../../components/ui/ProgressBar";
 import {
   createCampaignDonation,
   getMyReceipt,
+  listCampaignDonationPlans,
   submitInKindContribution,
   type GivingReceipt,
   type DonationReceipt,
+  type DonationPlan,
   type InKindReceipt,
 } from "../../../services/contributionService";
 import type { Campaign } from "../types";
@@ -19,7 +21,6 @@ import { ConfirmStep } from "./ConfirmStep";
 import { DetailsStep } from "./DetailsStep";
 import { ReceiptView } from "./ReceiptView";
 import {
-  amountSchema,
   chosenAmount,
   clearDraft,
   emptyDraft,
@@ -27,8 +28,10 @@ import {
   inKindSchema,
   loadDraft,
   messageSchema,
+  planSelectionSchema,
   pkr,
   saveDraft,
+  selectedPlanLines,
   type CheckoutDraft,
   type CheckoutStep,
 } from "./checkoutModel";
@@ -42,7 +45,7 @@ const stepOrder: CheckoutStep[] = ["amount", "details", "confirm", "receipt"];
 
 function stepLabels(mode: CheckoutDraft["mode"]): Record<CheckoutStep, string> {
   return mode === "money"
-    ? { amount: "Amount", details: "Payment", confirm: "Confirm", receipt: "Receipt" }
+    ? { amount: "Plans", details: "Payment", confirm: "Confirm", receipt: "Receipt" }
     : { amount: "Items", details: "Pickup", confirm: "Review", receipt: "Receipt" };
 }
 
@@ -61,6 +64,10 @@ export function DonationCheckout({ campaign, onCompleted }: DonationCheckoutProp
   const { isLoading: authLoading, user } = useAuth();
   const location = useLocation();
   const [draft, setDraft] = useState<CheckoutDraft>(emptyDraft);
+  const [plans, setPlans] = useState<DonationPlan[]>([]);
+  const [plansLoading, setPlansLoading] = useState(true);
+  const [planError, setPlanError] = useState("");
+  const [planReload, setPlanReload] = useState(0);
   const [step, setStep] = useState<CheckoutStep>("amount");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [needsSignIn, setNeedsSignIn] = useState(false);
@@ -74,6 +81,24 @@ export function DonationCheckout({ campaign, onCompleted }: DonationCheckoutProp
   const accepting = campaign.status === "Open" || campaign.status === "Filling fast";
   const labels = stepLabels(draft.mode);
   const progress = campaign.amountTarget > 0 ? (campaign.amountRaised / campaign.amountTarget) * 100 : 0;
+  const amount = chosenAmount(draft, plans);
+
+  useEffect(() => {
+    let active = true;
+    setPlansLoading(true);
+    setPlans([]);
+    setPlanError("");
+    void listCampaignDonationPlans(campaign.id).then((result) => {
+      if (!active) return;
+      if (result.error) setPlanError(result.error);
+      else {
+        setPlanError("");
+        setPlans(result.data ?? []);
+      }
+      setPlansLoading(false);
+    });
+    return () => { active = false; };
+  }, [campaign.id, planReload]);
 
   // Restore a checkout that was interrupted (for example by signing in).
   useEffect(() => {
@@ -103,9 +128,9 @@ export function DonationCheckout({ campaign, onCompleted }: DonationCheckoutProp
 
   function continueFromAmount() {
     const nextErrors = draft.mode === "money"
-      ? firstIssue(amountSchema.safeParse(chosenAmount(draft))) as Record<string, string>
+      ? { plans: planError || planSelectionSchema(draft, plans) || "" }
       : firstIssue(inKindSchema.safeParse(draft));
-    if (draft.mode === "money" && nextErrors.form) { nextErrors.amount = nextErrors.form; delete nextErrors.form; }
+    if (draft.mode === "money" && !nextErrors.plans) delete nextErrors.plans;
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
     if (!user) {
@@ -137,7 +162,7 @@ export function DonationCheckout({ campaign, onCompleted }: DonationCheckoutProp
     const result = draft.mode === "money"
       ? await createCampaignDonation({
           campaignId: campaign.id,
-          amountPkr: chosenAmount(draft),
+          selectedPlans: selectedPlanLines(draft, plans).map(({ plan, quantity }) => ({ planId: plan.id, quantity })),
           method: draft.method!,
           anonymous: draft.anonymous,
           message: draft.message,
@@ -170,11 +195,17 @@ export function DonationCheckout({ campaign, onCompleted }: DonationCheckoutProp
           campaignId: campaign.id,
           campaignTitle: campaign.title,
           organizationName: campaign.organizer,
-          amountPkr: chosenAmount(draft),
+          amountPkr: chosenAmount(draft, plans),
           paymentMethod: draft.method,
           paymentLast4: last4 ?? null,
           isAnonymous: draft.anonymous,
           message: draft.message.trim() || null,
+          items: selectedPlanLines(draft, plans).map(({ plan, quantity }) => ({
+            planName: plan.name,
+            quantity,
+            unitPricePkr: plan.price_pkr,
+            mealsProvided: plan.meals_provided,
+          })),
           status: "received",
           createdAt: new Date().toISOString(),
         } satisfies DonationReceipt
@@ -252,7 +283,7 @@ export function DonationCheckout({ campaign, onCompleted }: DonationCheckoutProp
 
           {restored && step === "details" ? (
             <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900" role="status">
-              Welcome back — your {draft.mode === "money" ? `${pkr.format(chosenAmount(draft))} gift` : "in-kind offer"} is ready to finish.
+              Welcome back — your {draft.mode === "money" ? `${pkr.format(amount)} plan selection` : "in-kind offer"} is ready to finish.
             </p>
           ) : null}
 
@@ -264,22 +295,22 @@ export function DonationCheckout({ campaign, onCompleted }: DonationCheckoutProp
                     <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-forest text-gold"><LockKeyhole aria-hidden="true" size={20} /></span>
                     <h3 className="mt-4 font-display text-2xl text-forest">Sign in to finish your gift</h3>
                     <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink/65">
-                      Your {draft.mode === "money" ? <strong>{pkr.format(chosenAmount(draft))}</strong> : "in-kind offer"} choice is saved.
+                      Your {draft.mode === "money" ? <strong>{pkr.format(amount)}</strong> : "in-kind offer"} choice is saved.
                       We will bring you straight back here to choose a payment method and get your receipt.
                     </p>
                     <div className="mt-5 flex flex-wrap justify-center gap-3">
                       <Link className={buttonClassNames("primary", "md")} state={returnState} to="/sign-in">Sign in and continue</Link>
                       <Link className={buttonClassNames("secondary", "md")} state={returnState} to="/sign-up">Create an account</Link>
                     </div>
-                    <button className="mt-4 text-sm font-semibold text-forest underline underline-offset-2" onClick={() => setNeedsSignIn(false)} type="button">Change my amount</button>
+                      <button className="mt-4 text-sm font-semibold text-forest underline underline-offset-2" onClick={() => setNeedsSignIn(false)} type="button">Change my plans</button>
                   </div>
                 ) : (
-                  <AmountStep category={campaign.category} draft={draft} errors={errors} onChange={update} />
+                  <AmountStep draft={draft} errors={errors} onChange={update} plans={plans} plansLoading={plansLoading} planError={planError} onRetryPlans={() => setPlanReload((current) => current + 1)} />
                 )
               ) : null}
               {step === "details" ? <DetailsStep draft={draft} errors={errors} onChange={update} /> : null}
               {step === "confirm" ? (
-                <ConfirmStep campaignTitle={campaign.title} draft={draft} onConfirmed={(last4) => void complete(last4)} submitError={submitError} submitting={submitting} />
+                <ConfirmStep campaignTitle={campaign.title} draft={draft} plans={plans} onConfirmed={(last4) => void complete(last4)} submitError={submitError} submitting={submitting} />
               ) : null}
               {step === "receipt" && receipt ? (
                 <ReceiptView

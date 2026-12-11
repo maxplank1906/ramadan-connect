@@ -1,22 +1,45 @@
-import { Gift, HandCoins } from "lucide-react";
-import { inKindLabels, type InKindOfferType } from "../../../services/contributionService";
+import { CookingPot, Droplets, Gift, HandCoins, Minus, Package, Plus, Truck, Utensils } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { inKindLabels, type DonationPlan, type InKindOfferType } from "../../../services/contributionService";
 import { Input } from "../../../components/ui/Input";
-import { chosenAmount, impactHint, pkr, presetAmounts, type CheckoutDraft } from "./checkoutModel";
+import { chosenAmount, chosenMeals, pkr, selectedPlanLines, type CheckoutDraft } from "./checkoutModel";
 
 interface AmountStepProps {
-  category: string;
   draft: CheckoutDraft;
   errors: Record<string, string>;
+  plans: DonationPlan[];
+  plansLoading: boolean;
+  planError: string;
+  onRetryPlans: () => void;
   onChange: (patch: Partial<CheckoutDraft>) => void;
 }
 
+const iconByName: Record<DonationPlan["icon"], LucideIcon> = {
+  utensils: Utensils,
+  "cooking-pot": CookingPot,
+  package: Package,
+  gift: Gift,
+  truck: Truck,
+  droplets: Droplets,
+};
+
 const modeOptions = [
-  { value: "money", label: "Give money", description: "JazzCash, EasyPaisa, card or bank", icon: HandCoins },
-  { value: "in_kind", label: "Give items", description: "Food, ration, clothes or supplies", icon: Gift },
+  { value: "money", label: "Choose a priced plan", description: "Pick specific items with clear prices", icon: HandCoins },
+  { value: "in_kind", label: "Offer items directly", description: "Arrange food, ration, clothes or supplies", icon: Gift },
 ] as const;
 
-export function AmountStep({ category, draft, errors, onChange }: AmountStepProps) {
-  const amount = chosenAmount(draft);
+export function AmountStep({ draft, errors, plans, plansLoading, planError, onChange, onRetryPlans }: AmountStepProps) {
+  const lines = selectedPlanLines(draft, plans);
+  const selectedAmount = chosenAmount(draft, plans);
+  const meals = chosenMeals(draft, plans);
+
+  function changeQuantity(planId: string, quantity: number) {
+    const planQuantities = { ...draft.planQuantities };
+    if (quantity <= 0) delete planQuantities[planId];
+    else planQuantities[planId] = Math.min(50, quantity);
+    onChange({ planQuantities });
+  }
+
   return (
     <div className="grid gap-6">
       <fieldset>
@@ -44,39 +67,78 @@ export function AmountStep({ category, draft, errors, onChange }: AmountStepProp
       </fieldset>
 
       {draft.mode === "money" ? (
-        <>
-          <fieldset aria-describedby={errors.amount ? "amount-error" : "amount-hint"}>
-            <legend className="mb-3 text-sm font-semibold text-ink">Choose an amount</legend>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-              {presetAmounts.map((preset) => {
-                const active = !draft.customAmount.trim() && draft.amount === preset;
-                return (
-                  <button
-                    aria-pressed={active}
-                    className={`min-h-12 rounded-xl border text-sm font-semibold transition ${active ? "border-forest bg-forest text-white shadow-[0_6px_18px_rgb(15_59_48/22%)]" : "border-forest/15 bg-white text-forest hover:border-forest/35 hover:bg-cream"}`}
-                    key={preset}
-                    onClick={() => onChange({ amount: preset, customAmount: "" })}
-                    type="button"
-                  >
-                    {pkr.format(preset).replace("PKR", "Rs")}
-                  </button>
-                );
-              })}
+        <div className="grid gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-ink">Choose one or more donation plans</h3>
+            <p className="mt-1 text-xs text-ink/55">Each plan has a fixed price. Choose quantities to build your pledge.</p>
+          </div>
+          {planError ? (
+            <div className="grid gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+              <p>{planError}</p>
+              <button className="w-fit font-semibold underline underline-offset-2" onClick={onRetryPlans} type="button">Try loading plans again</button>
             </div>
-          </fieldset>
-          <Input
-            error={errors.amount}
-            inputMode="numeric"
-            label="Or enter another amount (PKR)"
-            onChange={(event) => onChange({ customAmount: event.target.value.replace(/[^\d]/g, "") })}
-            placeholder="e.g. 3,000"
-            value={draft.customAmount}
-          />
-          <p className="-mt-3 rounded-xl bg-gold-soft/50 px-4 py-3 text-sm text-forest" id="amount-hint">
-            <strong>{Number.isFinite(amount) && amount > 0 ? pkr.format(amount) : "Your gift"}</strong>{" "}
-            {impactHint(category, amount) || "— choose an amount to see what it covers."}
-          </p>
-        </>
+          ) : null}
+          {plansLoading ? <p className="rounded-xl bg-cream px-4 py-3 text-sm text-ink/65" role="status">Loading this drive’s plans…</p> : null}
+          {!plansLoading && !planError && plans.length === 0 ? (
+            <p className="rounded-xl bg-cream px-4 py-3 text-sm text-ink/65" role="status">This drive has no active donation plans yet.</p>
+          ) : null}
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {plans.map((plan) => {
+              const Icon = iconByName[plan.icon] ?? Utensils;
+              const quantity = draft.planQuantities[plan.id] ?? 0;
+              return (
+                <li className={`rounded-2xl border p-4 transition ${quantity ? "border-forest bg-cream/70 shadow-soft" : "border-forest/10 bg-white"}`} key={plan.id}>
+                  <div className="flex items-start gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-forest text-gold"><Icon aria-hidden="true" size={19} /></span>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="font-semibold text-forest">{plan.name}</h4>
+                      {plan.description ? <p className="mt-1 text-xs leading-5 text-ink/60">{plan.description}</p> : null}
+                      <p className="mt-2 text-sm font-semibold text-forest">{pkr.format(plan.price_pkr)} each</p>
+                      {plan.meals_provided > 0 ? <p className="mt-0.5 text-xs text-ink/55">Provides {plan.meals_provided} {plan.meals_provided === 1 ? "meal" : "meals"} each</p> : null}
+                    </div>
+                  </div>
+                  <div className="mt-4 flex items-center justify-between border-t border-forest/8 pt-3">
+                    <span className="text-xs font-semibold text-ink/60">Quantity</span>
+                    <div className="flex items-center gap-3">
+                      <button
+                        aria-label={`Remove one ${plan.name}`}
+                        className="flex size-9 items-center justify-center rounded-full border border-forest/15 text-forest enabled:hover:bg-white disabled:opacity-40"
+                        disabled={quantity === 0}
+                        onClick={() => changeQuantity(plan.id, quantity - 1)}
+                        type="button"
+                      ><Minus aria-hidden="true" size={15} /></button>
+                      <span aria-live="polite" className="min-w-5 text-center text-sm font-bold tabular-nums text-forest">{quantity}</span>
+                      <button
+                        aria-label={`Add one ${plan.name}`}
+                        className="flex size-9 items-center justify-center rounded-full border border-forest/15 text-forest enabled:hover:bg-white disabled:opacity-40"
+                        disabled={quantity >= 50}
+                        onClick={() => changeQuantity(plan.id, quantity + 1)}
+                        type="button"
+                      ><Plus aria-hidden="true" size={15} /></button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {errors.plans ? <p className="text-sm font-medium text-red-800" role="alert">{errors.plans}</p> : null}
+          {lines.length ? (
+            <div className="rounded-2xl border border-gold/40 bg-gold-soft/40 p-5">
+              <h3 className="font-display text-xl text-forest">Your pledge</h3>
+              <ul className="mt-3 grid gap-1.5 text-sm text-ink/75">
+                {lines.map(({ plan, quantity }) => (
+                  <li className="flex justify-between gap-4" key={plan.id}>
+                    <span>{quantity} × {plan.name}</span><span className="shrink-0 font-semibold text-forest">{pkr.format(quantity * plan.price_pkr)}</span>
+                  </li>
+                ))}
+              </ul>
+              {meals ? <p className="mt-3 text-sm text-forest">{meals.toLocaleString()} meals provided</p> : null}
+              <p className="mt-3 flex justify-between border-t border-forest/15 pt-3 font-semibold text-forest">
+                <span>Total pledge</span><span>{pkr.format(selectedAmount)}</span>
+              </p>
+            </div>
+          ) : null}
+        </div>
       ) : (
         <>
           <fieldset>

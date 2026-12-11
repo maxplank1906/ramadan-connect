@@ -46,6 +46,14 @@ export function ReceiptView({ actions, receipt }: ReceiptViewProps) {
           <>
             <Row label="Method" value={`${receipt.paymentMethod ? paymentMethodLabels[receipt.paymentMethod] : "—"}${receipt.paymentLast4 ? ` ···· ${receipt.paymentLast4}` : ""}`} />
             <Row label="Shown as" value={receipt.isAnonymous ? "Anonymous supporter" : "Your first name and initial"} />
+            {receipt.items.length ? (
+              <Row
+                label="Plans"
+                value={<span className="grid gap-1">{receipt.items.map((item) => (
+                  <span key={`${item.planName}-${item.unitPricePkr}`}>{item.quantity} × {item.planName} · {pkr.format(item.unitPricePkr * item.quantity)}</span>
+                ))}</span>}
+              />
+            ) : null}
             {receipt.message ? <Row label="Your message" value={`“${receipt.message}”`} /> : null}
             <Row label="Status" value={receipt.status === "received" ? "Confirmed (simulated)" : receipt.status} />
           </>

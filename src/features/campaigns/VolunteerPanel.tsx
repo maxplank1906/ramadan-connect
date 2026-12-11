@@ -24,8 +24,11 @@ const applicationStatusLabels: Record<string, string> = {
   submitted: "Application sent",
   confirmed: "Confirmed",
   declined: "Not selected",
+  rejected: "Not selected",
   withdrawn: "Withdrawn",
 };
+
+const volunteerDraftKey = (campaignId: string) => `rc.volunteer.${campaignId}`;
 
 export function VolunteerPanel({ campaign }: VolunteerPanelProps) {
   const { user } = useAuth();
@@ -54,9 +57,32 @@ export function VolunteerPanel({ campaign }: VolunteerPanelProps) {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  useEffect(() => {
+    if (!user || !opportunities) return;
+    try {
+      const raw = window.sessionStorage.getItem(volunteerDraftKey(campaign.id));
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { opportunityId?: string; expiresAt?: number };
+      const shift = opportunities.find((item) => item.id === saved.opportunityId);
+      const stillOpen = Boolean(saved.expiresAt && saved.expiresAt > Date.now() && shift && shift.remaining > 0);
+      if (stillOpen && shift && !myApplications.some((item) => item.opportunity_id === shift.id)) setSelected(shift.id);
+      else window.sessionStorage.removeItem(volunteerDraftKey(campaign.id));
+    } catch {
+      window.sessionStorage.removeItem(volunteerDraftKey(campaign.id));
+    }
+  }, [campaign.id, myApplications, opportunities, user]);
+
   const accepting = campaign.status === "Open" || campaign.status === "Filling fast";
   const appliedIds = new Set(myApplications.map((item) => item.opportunity_id));
   const returnState = { from: { pathname: location.pathname, search: location.search, hash: "#volunteer" } };
+
+  useEffect(() => {
+    if (!selected || !opportunities) return;
+    const shift = opportunities.find((item) => item.id === selected);
+    if (shift && shift.remaining > 0 && !myApplications.some((item) => item.opportunity_id === selected)) return;
+    setSelected("");
+    try { window.sessionStorage.removeItem(volunteerDraftKey(campaign.id)); } catch { /* Selection recovery is optional. */ }
+  }, [campaign.id, myApplications, opportunities, selected]);
 
   async function submit() {
     setSubmitError("");
@@ -67,6 +93,7 @@ export function VolunteerPanel({ campaign }: VolunteerPanelProps) {
     const result = await submitVolunteerApplication(selected, user.id, note.trim() || undefined);
     setSubmitting(false);
     if (result.error) { setSubmitError(result.error); await refresh(); return; }
+    try { window.sessionStorage.removeItem(volunteerDraftKey(campaign.id)); } catch { /* Selection is optional recovery data. */ }
     const shift = opportunities?.find((item) => item.id === selected);
     notify({ tone: "success", title: "Application sent", description: `You applied for “${shift?.title ?? "the shift"}”. The organizer will confirm your place.` });
     setSelected("");
@@ -126,7 +153,13 @@ export function VolunteerPanel({ campaign }: VolunteerPanelProps) {
                       className="mt-1 accent-forest"
                       disabled={disabled}
                       name="volunteer-shift"
-                      onChange={() => { setSelected(shift.id); setFieldError(""); }}
+                      onChange={() => {
+                        setSelected(shift.id);
+                        setFieldError("");
+                        try {
+                          window.sessionStorage.setItem(volunteerDraftKey(campaign.id), JSON.stringify({ opportunityId: shift.id, expiresAt: Date.now() + 30 * 60 * 1000 }));
+                        } catch { /* The sign-in flow still works without stored selection. */ }
+                      }}
                       type="radio"
                       value={shift.id}
                     />

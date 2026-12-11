@@ -16,7 +16,7 @@ import { ReceiptView } from "../campaigns/checkout/ReceiptView";
 function ReceiptSummary({ receipt }: { receipt: GivingReceipt }) {
   const title = receipt.kind === "money" ? pkr.format(receipt.amountPkr) : inKindLabels[receipt.offerType];
   const summary = receipt.kind === "money"
-    ? `${receipt.paymentMethod ? paymentMethodLabels[receipt.paymentMethod] : "Donation"} · ${receipt.status === "received" ? "Confirmed (simulated)" : receipt.status}`
+    ? `${receipt.items.length ? receipt.items.map((item) => `${item.quantity} × ${item.planName}`).join(", ") : receipt.paymentMethod ? paymentMethodLabels[receipt.paymentMethod] : "Donation"} · ${receipt.status === "received" ? "Confirmed (simulated)" : receipt.status}`
     : receipt.description;
   const date = new Intl.DateTimeFormat("en-PK", { dateStyle: "medium", timeZone: "Asia/Karachi" }).format(new Date(receipt.createdAt));
   return (

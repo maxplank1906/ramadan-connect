@@ -1,14 +1,16 @@
 import { supabase } from "../lib/supabase";
 import { getOwnOrganization, type OrganizationRecord } from "./organizationService";
 import { listOwnCampaigns, type OrganizerCampaign } from "./campaignMutationService";
-import { listCampaignContributions, type ContributionRecord } from "./contributionService";
-import { listCampaignVolunteerRegistrations, type VolunteerRegistration } from "./volunteerService";
+import { listCampaignContributions, listCampaignDonations, type CampaignDonationRecord, type ContributionRecord } from "./contributionService";
+import { listCampaignVolunteerApplications, listCampaignVolunteerRegistrations, type OrganizerVolunteerApplication, type VolunteerRegistration } from "./volunteerService";
 
 export interface OrganizerWorkspace {
   organization: OrganizationRecord | null;
   campaigns: OrganizerCampaign[];
   registrations: VolunteerRegistration[];
+  volunteerApplications: OrganizerVolunteerApplication[];
   contributions: ContributionRecord[];
+  donations: CampaignDonationRecord[];
 }
 
 export async function getOrganizerWorkspace(userId: string): Promise<{ data: OrganizerWorkspace | null; error: string | null }> {
@@ -21,19 +23,25 @@ export async function getOrganizerWorkspace(userId: string): Promise<{ data: Org
 
   const campaigns = campaignResult.data ?? [];
   const campaignIds = campaigns.map((campaign) => campaign.id);
-  const [registrationsResult, contributionsResult] = await Promise.all([
+  const [registrationsResult, applicationsResult, contributionsResult, donationsResult] = await Promise.all([
     listCampaignVolunteerRegistrations(campaignIds),
+    listCampaignVolunteerApplications(campaignIds),
     listCampaignContributions(campaignIds),
+    listCampaignDonations(campaignIds),
   ]);
   if (registrationsResult.error) return { data: null, error: registrationsResult.error };
+  if (applicationsResult.error) return { data: null, error: applicationsResult.error };
   if (contributionsResult.error) return { data: null, error: contributionsResult.error };
+  if (donationsResult.error) return { data: null, error: donationsResult.error };
 
   return {
     data: {
       organization: organizationResult.data,
       campaigns,
       registrations: registrationsResult.data ?? [],
+      volunteerApplications: applicationsResult.data ?? [],
       contributions: contributionsResult.data ?? [],
+      donations: donationsResult.data ?? [],
     },
     error: null,
   };

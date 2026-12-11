@@ -15,6 +15,9 @@ import { postCampaignUpdate, saveCampaign as saveCampaignService, submitCampaign
 import { decideVolunteerRegistration } from "../../../services/volunteerService";
 import { useAuth } from "../AuthProvider";
 import { DashboardFrame } from "../components/DashboardFrame";
+import { DonationPlanManager } from "../components/DonationPlanManager";
+import { decideVolunteerApplication, type OrganizerVolunteerApplication } from "../../../services/volunteerService";
+import type { CampaignDonationRecord } from "../../../services/contributionService";
 
 type Tab = "overview" | "campaigns" | "create" | "volunteers" | "contributions" | "profile" | "settings";
 
@@ -63,7 +66,9 @@ export function OrganizerDashboardPage() {
   const [organization, setOrganization] = useState<Organization | null>(null);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [registrations, setRegistrations] = useState<Registration[]>([]);
+  const [volunteerApplications, setVolunteerApplications] = useState<OrganizerVolunteerApplication[]>([]);
   const [contributions, setContributions] = useState<Contribution[]>([]);
+  const [donations, setDonations] = useState<CampaignDonationRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -78,12 +83,14 @@ export function OrganizerDashboardPage() {
     const result = await getOrganizerWorkspace(user.id);
     if (result.error || !result.data) {
       setError(result.error ?? "The organizer workspace could not be loaded.");
-      setOrganization(null); setCampaigns([]); setRegistrations([]); setContributions([]);
+      setOrganization(null); setCampaigns([]); setRegistrations([]); setVolunteerApplications([]); setContributions([]); setDonations([]);
     } else {
       setOrganization(result.data.organization as Organization | null);
       setCampaigns(result.data.campaigns as unknown as Campaign[]);
       setRegistrations(result.data.registrations as Registration[]);
+      setVolunteerApplications(result.data.volunteerApplications);
       setContributions(result.data.contributions as Contribution[]);
+      setDonations(result.data.donations);
     }
     setIsLoading(false);
   }
@@ -211,6 +218,14 @@ export function OrganizerDashboardPage() {
     setSaving(false);
   }
 
+  async function decideShiftApplication(application: OrganizerVolunteerApplication, status: "confirmed" | "rejected") {
+    setSaving(true); setError("");
+    const result = await decideVolunteerApplication(application.id, status);
+    if (result.error) setError(result.error);
+    else { setNotice(`Shift application ${status === "confirmed" ? "confirmed" : "declined"}.`); await loadWorkspace(); }
+    setSaving(false);
+  }
+
   async function postUpdate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!user) return;
     const formElement = event.currentTarget;
@@ -229,13 +244,13 @@ export function OrganizerDashboardPage() {
   const activeCount = campaigns.filter((campaign) => campaign.status === "Active" || campaign.status === "Published").length;
   const mealTarget = campaigns.reduce((sum, campaign) => sum + campaign.meal_target, 0);
   const mealsDistributed = campaigns.reduce((sum, campaign) => sum + campaign.confirmed_meals_distributed, 0);
-  const contributionTotal = contributions.reduce((sum, contribution) => sum + (contribution.amount_pkr ?? 0), 0);
-  const pendingActions = campaigns.filter((campaign) => campaign.status === "Draft" || campaign.status === "Rejected").length + registrations.filter((item) => item.status === "pending").length;
+  const contributionTotal = donations.reduce((sum, donation) => sum + donation.amount_pkr, 0) + contributions.reduce((sum, contribution) => sum + (contribution.amount_pkr ?? 0), 0);
+  const pendingActions = campaigns.filter((campaign) => campaign.status === "Draft" || campaign.status === "Rejected").length + registrations.filter((item) => item.status === "pending").length + volunteerApplications.filter((item) => item.status === "submitted").length;
   const metrics: { label: string; value: string | number; icon: LucideIcon }[] = [
     { label: "Active campaigns", value: activeCount, icon: Megaphone },
     { label: "Total meals targeted", value: mealTarget.toLocaleString(), icon: Utensils },
     { label: "Meals distributed", value: mealsDistributed.toLocaleString(), icon: CircleDollarSign },
-    { label: "Volunteer registrations", value: registrations.length, icon: Users },
+    { label: "Volunteer applications", value: registrations.length + volunteerApplications.length, icon: Users },
     { label: "Contributions received", value: `PKR ${contributionTotal.toLocaleString()}`, icon: WalletCards },
     { label: "Pending actions", value: pendingActions, icon: CalendarDays },
   ];
@@ -282,6 +297,7 @@ export function OrganizerDashboardPage() {
                       {campaign.status !== "Completed" && campaign.status !== "Cancelled" ? <Button disabled={saving} onClick={() => void updateCampaignStatus(campaign, "Cancelled")} size="sm" type="button" variant="secondary">Cancel</Button> : null}
                     </div>
                   </div>
+                  <DonationPlanManager campaignId={campaign.id} />
                 </Card>
               ))}
             </div>
@@ -311,14 +327,58 @@ export function OrganizerDashboardPage() {
           ) : null}
 
           {!isLoading && tab === "volunteers" ? (
-            <Card><h2 className="font-display text-2xl text-forest">Volunteer registrations</h2>{registrations.length === 0 ? <p className="mt-4 text-sm text-ink/65">No volunteer registrations yet.</p> : <ul className="mt-4 divide-y divide-forest/10">{registrations.map((registration) => {
-              const campaign = campaigns.find((item) => item.id === registration.campaign_id);
-              return <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between" key={registration.id}><div><p className="font-semibold text-forest">{campaign?.title ?? "Campaign"}</p><p className="mt-1 text-sm text-ink/65">Status: {registration.status} · {registration.message || "No message"}</p></div>{registration.status === "pending" ? <div className="flex gap-2"><Button disabled={saving} onClick={() => void decideVolunteer(registration, "accepted")} size="sm" type="button">Accept</Button><Button disabled={saving} onClick={() => void decideVolunteer(registration, "rejected")} size="sm" type="button" variant="secondary">Reject</Button></div> : null}</li>;
-            })}</ul>}</Card>
+            <div className="grid gap-5">
+              <Card>
+                <h2 className="font-display text-2xl text-forest">Shift applications</h2>
+                {volunteerApplications.length === 0 ? <p className="mt-4 text-sm text-ink/65">No shift applications yet.</p> : (
+                  <ul className="mt-4 divide-y divide-forest/10">
+                    {volunteerApplications.map((application) => (
+                      <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between" key={application.id}>
+                        <div>
+                          <p className="font-semibold text-forest">{application.campaign_title} · {application.opportunity_title}</p>
+                          <p className="mt-1 text-xs text-ink/55">Applicant ID: {application.applicant_user_id}</p>
+                          <p className="mt-1 text-sm text-ink/65">{application.application_note || "No note"} · Status: {application.status}</p>
+                          <p className="mt-1 text-xs text-ink/50">{application.starts_at ? new Intl.DateTimeFormat("en-PK", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi" }).format(new Date(application.starts_at)) : "Time to be confirmed"}</p>
+                        </div>
+                        {application.status === "submitted" ? (
+                          <div className="flex gap-2">
+                            <Button disabled={saving} onClick={() => void decideShiftApplication(application, "confirmed")} size="sm" type="button">Confirm</Button>
+                            <Button disabled={saving} onClick={() => void decideShiftApplication(application, "rejected")} size="sm" type="button" variant="secondary">Decline</Button>
+                          </div>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+              <Card>
+                <h2 className="font-display text-xl text-forest">Legacy volunteer registrations</h2>
+                {registrations.length === 0 ? <p className="mt-3 text-sm text-ink/65">No legacy registrations.</p> : (
+                  <ul className="mt-3 divide-y divide-forest/10">{registrations.map((registration) => {
+                    const campaign = campaigns.find((item) => item.id === registration.campaign_id);
+                    return <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between" key={registration.id}><div><p className="font-semibold text-forest">{campaign?.title ?? "Campaign"}</p><p className="mt-1 text-sm text-ink/65">Status: {registration.status} · {registration.message || "No message"}</p></div>{registration.status === "pending" ? <div className="flex gap-2"><Button disabled={saving} onClick={() => void decideVolunteer(registration, "accepted")} size="sm" type="button">Accept</Button><Button disabled={saving} onClick={() => void decideVolunteer(registration, "rejected")} size="sm" type="button" variant="secondary">Reject</Button></div> : null}</li>;
+                  })}</ul>
+                )}
+              </Card>
+            </div>
           ) : null}
 
           {!isLoading && tab === "contributions" ? (
-            <Card><h2 className="font-display text-2xl text-forest">Contribution records</h2>{contributions.length === 0 ? <p className="mt-4 text-sm text-ink/65">No contribution records yet.</p> : <ul className="mt-4 divide-y divide-forest/10">{contributions.map((contribution) => <li className="py-4" key={contribution.id}><p className="font-semibold text-forest">{contribution.amount_pkr ? `PKR ${contribution.amount_pkr.toLocaleString()}` : contribution.resource_description || "Resource contribution"}</p><p className="mt-1 text-sm text-ink/65">{contribution.status} · {new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(contribution.created_at))}</p></li>)}</ul>}</Card>
+            <Card>
+              <h2 className="font-display text-2xl text-forest">Contribution records</h2>
+              {!donations.length && !contributions.length ? <p className="mt-4 text-sm text-ink/65">No contribution records yet.</p> : (
+                <ul className="mt-4 divide-y divide-forest/10">
+                  {donations.map((donation) => (
+                    <li className="py-4" key={donation.id}>
+                      <p className="font-semibold text-forest">PKR {donation.amount_pkr.toLocaleString()} · {donation.status}</p>
+                      <p className="mt-1 text-sm text-ink/65">{campaigns.find((campaign) => campaign.id === donation.campaign_id)?.title ?? "Campaign"} · {new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(donation.created_at))}</p>
+                      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink/60">{donation.items.map((item) => <li key={`${donation.id}-${item.planName}`}>{item.quantity} × {item.planName}</li>)}</ul>
+                    </li>
+                  ))}
+                  {contributions.map((contribution) => <li className="py-4" key={contribution.id}><p className="font-semibold text-forest">{contribution.amount_pkr ? `PKR ${contribution.amount_pkr.toLocaleString()}` : contribution.resource_description || "Resource contribution"}</p><p className="mt-1 text-sm text-ink/65">{contribution.status} · {new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(contribution.created_at))}</p></li>)}
+                </ul>
+              )}
+            </Card>
           ) : null}
 
           {!isLoading && tab === "profile" ? (

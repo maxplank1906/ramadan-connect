@@ -136,6 +136,9 @@ Apply migrations in Supabase SQL Editor in this order:
 4. `supabase/migrations/20261208100000_real_backend_core.sql`
 5. `supabase/migrations/20261208100001_real_backend_rls.sql`
 6. `supabase/migrations/20261208100002_profiles_hardening.sql`
+7. `supabase/migrations/20261211090000_donation_checkout.sql`
+8. `supabase/migrations/20261212090000_hide_anonymous_supporter_messages.sql`
+9. `supabase/migrations/20261212100000_campaign_donation_plans.sql`
 
 After each migration:
 

@@ -32,6 +32,19 @@ export interface MyVolunteerApplication {
   campaignTitle: string;
 }
 
+export interface OrganizerVolunteerApplication {
+  id: string;
+  campaign_id: string;
+  campaign_title: string;
+  opportunity_title: string;
+  applicant_user_id: string;
+  application_note: string | null;
+  status: string;
+  created_at: string;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
 export function formatShiftWindow(startsAt: string | null, endsAt: string | null) {
   if (!startsAt) return "Time to be confirmed";
   const options = { timeZone: "Asia/Karachi" } as const;
@@ -107,9 +120,62 @@ export async function submitVolunteerApplication(opportunityId: string, applican
     application_note: note ?? null,
   });
   if (error?.code === "23505") return { data: null, error: "You have already applied for this shift." };
+  if (error?.code === "P0001") {
+    const message = String(error.message ?? "").toLowerCase();
+    if (message.includes("full")) return { data: null, error: "This shift is full and no longer has places available." };
+    if (message.includes("not accepting")) return { data: null, error: "This shift is closed and is no longer accepting applications." };
+  }
   return error
     ? { data: null, error: getSupabaseErrorMessage(error, "Volunteer application could not be submitted.") }
     : { data: true, error: null };
+}
+
+export async function listCampaignVolunteerApplications(campaignIds: string[]): Promise<ServiceResult<OrganizerVolunteerApplication[]>> {
+  if (!supabase) return { data: null, error: "Supabase is not configured." };
+  if (!campaignIds.length) return { data: [], error: null };
+  const { data, error } = await supabase
+    .from("volunteer_applications")
+    .select("id,applicant_user_id,application_note,status,created_at,volunteer_opportunities!inner(campaign_id,title,starts_at,ends_at,campaigns(title))")
+    .in("volunteer_opportunities.campaign_id", campaignIds)
+    .order("created_at", { ascending: false });
+  if (error) return { data: null, error: getSupabaseErrorMessage(error, "Volunteer shift applications could not be loaded.") };
+  type Row = {
+    id: string; applicant_user_id: string; application_note: string | null; status: string; created_at: string;
+    volunteer_opportunities: {
+      campaign_id: string; title: string; starts_at: string | null; ends_at: string | null;
+      campaigns: { title: string } | null;
+    } | null;
+  };
+  return {
+    data: ((data ?? []) as unknown as Row[]).map((row) => ({
+      id: row.id,
+      applicant_user_id: row.applicant_user_id,
+      application_note: row.application_note,
+      status: row.status,
+      created_at: row.created_at,
+      campaign_id: row.volunteer_opportunities?.campaign_id ?? "",
+      campaign_title: row.volunteer_opportunities?.campaigns?.title ?? "Campaign",
+      opportunity_title: row.volunteer_opportunities?.title ?? "Volunteer shift",
+      starts_at: row.volunteer_opportunities?.starts_at ?? null,
+      ends_at: row.volunteer_opportunities?.ends_at ?? null,
+    })),
+    error: null,
+  };
+}
+
+export async function decideVolunteerApplication(applicationId: string, status: "confirmed" | "rejected"): Promise<ServiceResult<true>> {
+  if (!supabase) return { data: null, error: "Supabase is not configured." };
+  const { data, error } = await supabase
+    .from("volunteer_applications")
+    .update({ status })
+    .eq("id", applicationId)
+    .eq("status", "submitted")
+    .select("id")
+    .maybeSingle();
+  if (error) return { data: null, error: getSupabaseErrorMessage(error, "Volunteer application could not be updated.") };
+  return data
+    ? { data: true, error: null }
+    : { data: null, error: "This application has already been updated. Refresh the workspace and try again." };
 }
 
 export async function listCampaignVolunteerRegistrations(campaignIds: string[]): Promise<ServiceResult<VolunteerRegistration[]>> {
