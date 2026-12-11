@@ -170,16 +170,11 @@ export function AdminDashboardPage() {
   ];
 
   return (
-    <DashboardFrame description="Database-authorized administrative controls for moderation, verification, user governance, and auditability." eyebrow="Administrator control" title="Admin dashboard">
+    <DashboardFrame activeSection={tab} description="Moderation, organizer verification, user governance and audit history in one place." eyebrow="Administrator control" onSectionChange={setTab} sections={tabs} title="Admin dashboard">
       {actionError ? <div className="mb-5"><ErrorMessage message={actionError} title="Action was not completed" /></div> : null}
       {successMessage ? <p aria-live="polite" className="mb-5 rounded-md border border-forest/20 bg-emerald-50 px-4 py-3 text-sm text-forest" role="status">{successMessage}</p> : null}
 
-      <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <nav aria-label="Administrator dashboard" className="flex gap-1 overflow-x-auto border-b border-forest/10 pb-3 lg:block lg:border-b-0 lg:pb-0">
-          {tabs.map((item) => { const Icon = item.icon; return <button className={`flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-semibold lg:w-full ${tab === item.id ? "bg-forest text-white" : "text-ink/70 hover:bg-cream"}`} key={item.id} onClick={() => setTab(item.id)} type="button"><Icon aria-hidden="true" size={17} /> {item.label}</button>; })}
-        </nav>
-
-        <main className="min-w-0">
+      <div className="min-w-0">
           {isLoading ? <Loading label="Loading administration data..." /> : null}
           {loadError ? <ErrorMessage message={loadError} title="Administration unavailable" /> : null}
 
@@ -196,7 +191,6 @@ export function AdminDashboardPage() {
           {!isLoading && !loadError && tab === "analytics" ? <Card><h2 className="font-display text-2xl text-forest">Platform analytics</h2><div className="mt-5 grid gap-3 sm:grid-cols-2">{metricItems.map(({ label, value }) => <div className="border-b border-forest/10 py-3" key={label}><p className="text-sm text-ink/60">{label}</p><p className="mt-1 font-display text-2xl text-forest">{value}</p></div>)}</div></Card> : null}
 
           {!isLoading && !loadError && tab === "settings" ? <Card><h2 className="font-display text-2xl text-forest">Audit log</h2><p className="mt-2 text-sm text-ink/65">Signed-in administrator: {user?.email}</p>{auditLog.length === 0 ? <p className="mt-4 text-sm text-ink/65">No administrative actions have been recorded.</p> : <ul className="mt-4 divide-y divide-forest/10">{auditLog.map((item) => <li className="py-3 text-sm" key={item.id}><p className="font-semibold text-forest">{item.action} · {item.record_type}</p><p className="mt-1 text-ink/65">Record {item.record_id} · {new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.created_at))}</p>{item.reason ? <p className="mt-1 text-ink/65">Reason: {item.reason}</p> : null}</li>)}</ul>}</Card> : null}
-        </main>
       </div>
 
       <ConfirmationDialog confirmLabel={isActing ? "Rejecting..." : "Reject application"} description="Reject this organizer application with a clear reason. The reason will be recorded in the audit trail." onClose={() => setSelectedOrganizer(null)} onConfirm={() => void rejectOrganizer()} open={selectedOrganizer !== null} title="Reject organizer application"><label className="mt-4 block text-sm font-semibold text-ink">Rejection reason<textarea className={`${fieldClass} min-h-24 resize-y`} minLength={3} value={reason} onChange={(event) => setReason(event.target.value)} /></label></ConfirmationDialog>

@@ -1,26 +1,32 @@
-import { ArrowRight, Building2 } from "lucide-react";
+import { ArrowRight, Building2, CheckCircle2 } from "lucide-react";
 import { Link } from "react-router";
 import { buttonClassNames } from "../../../components/ui/buttonStyles";
 import { Reveal } from "../../../components/ui/Reveal";
 
+const benefits = ["Publish drives after a quick review", "Manage volunteers and shifts", "Track pledges and meal progress"];
+
 export function OrganizerCTA() {
   return (
-    <section className="bg-white px-5 py-14 sm:px-8 sm:py-18" id="organize">
-      <Reveal className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-7 rounded-lg bg-forest px-6 py-8 text-cream sm:flex-row sm:items-center sm:px-10 sm:py-10">
-        <div className="max-w-2xl">
-          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-gold">
-            <Building2 aria-hidden="true" size={16} /> For organizers and community groups
+    <section className="bg-white px-5 pb-24 sm:px-8" id="organize">
+      <Reveal className="relative mx-auto grid max-w-7xl items-center gap-10 overflow-hidden rounded-[2.5rem] bg-gold-soft px-10 py-14 lg:grid-cols-[1.2fr_1fr] lg:px-14">
+        <div aria-hidden="true" className="pattern-geo absolute inset-0 opacity-30 [mask-image:linear-gradient(to_left,black,transparent_70%)]" />
+        <div className="relative">
+          <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-ember">
+            <Building2 aria-hidden="true" size={15} /> For organizers and community groups
           </p>
-          <h2 className="mt-3 font-display text-3xl leading-tight sm:text-4xl">
-            Bring your community drive together.
-          </h2>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-cream/75">
-            Campaign publishing is a preview only. Organizer registration and submissions are not connected yet.
-          </p>
+          <h2 className="mt-4 font-display text-4xl leading-tight text-forest lg:text-5xl">Bring your community drive together.</h2>
+          <ul className="mt-6 grid gap-2.5">
+            {benefits.map((benefit) => (
+              <li className="flex items-center gap-2.5 text-ink/75" key={benefit}><CheckCircle2 aria-hidden="true" className="text-forest-secondary" size={18} />{benefit}</li>
+            ))}
+          </ul>
         </div>
-        <Link className={`${buttonClassNames("secondary", "md")} shrink-0 bg-cream text-forest hover:bg-white`} to="/campaigns/new">
-          Start a campaign <ArrowRight aria-hidden="true" size={17} />
-        </Link>
+        <div className="relative flex flex-col items-start gap-4 lg:items-end">
+          <Link className={buttonClassNames("primary", "lg")} to="/campaigns/new">
+            Start a campaign <ArrowRight aria-hidden="true" size={18} />
+          </Link>
+          <Link className="text-sm font-semibold text-forest underline-offset-4 hover:underline" to="/sign-up?role=organizer">New here? Create an organizer account</Link>
+        </div>
       </Reveal>
     </section>
   );

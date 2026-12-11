@@ -1,68 +1,86 @@
-import { ArrowRight, Play } from "lucide-react";
+import { ArrowRight, HandHeart, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
+import type { CSSProperties } from "react";
 import { Link } from "react-router";
-import { DemoBadge } from "../../../components/ui/DemoBadge";
 import { buttonClassNames } from "../../../components/ui/buttonStyles";
+
+const delay = (ms: number) => ({ "--delay": `${ms}ms` }) as CSSProperties;
 
 export function HeroSection() {
   return (
-    <section className="relative overflow-hidden bg-cream">
-      <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 pb-12 pt-9 sm:px-8 sm:pb-16 sm:pt-12 lg:grid-cols-[0.94fr_1.06fr] lg:gap-14 lg:py-16">
-        <div className="relative z-10 max-w-2xl">
-          <DemoBadge className="mb-5" />
-          <p className="mb-4 text-xs font-bold uppercase tracking-[0.16em] text-forest-secondary">
-            Community, connected
+    <section className="lantern-glow relative overflow-hidden text-cream">
+      <div aria-hidden="true" className="pattern-geo absolute inset-0 opacity-[0.14]" />
+      <div aria-hidden="true" className="animate-spin-slow absolute -left-40 -top-40 size-[520px] rounded-full border border-dashed border-gold/15" />
+      <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 pb-24 pt-16 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:pb-28 lg:pt-20">
+        <div className="max-w-2xl">
+          <p className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-gold/30 bg-white/5 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-gold backdrop-blur" style={delay(0)}>
+            <Sparkles aria-hidden="true" size={14} /> Ramadan 2027 · Community drives
           </p>
-          <h1 className="font-display text-[2.6rem] leading-[1.08] text-forest sm:text-6xl">
-            A Little Kindness Can Make Someone&apos;s Ramadan Special.
+          <h1 className="animate-fade-up mt-7 font-display text-[3.4rem] leading-[1.02] text-white xl:text-[4.25rem]" style={delay(90)}>
+            A little kindness can make someone&apos;s <span className="text-gradient-gold italic">Ramadan</span> special.
           </h1>
-          <p className="mt-5 max-w-xl text-base leading-7 text-ink/75 sm:text-lg sm:leading-8">
-            Discover community drives, contribute meals, volunteer, and spread happiness this Ramadan.
+          <p className="animate-fade-up mt-6 max-w-xl text-lg leading-8 text-cream/70" style={delay(180)}>
+            Find Iftar, Sehri, ration and Eid drives near you. Pledge a meal, give your time, or organize your own — all in one trusted place.
           </p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <Link className={buttonClassNames("primary", "lg")} to="/initiatives">
-              Explore Drives <ArrowRight aria-hidden="true" size={18} />
+          <div className="animate-fade-up mt-9 flex flex-wrap gap-3" style={delay(270)}>
+            <Link className={buttonClassNames("gold", "lg")} to="/initiatives?intent=donate">
+              <HandHeart aria-hidden="true" size={19} /> Donate to a drive
             </Link>
-            <Link className={buttonClassNames("secondary", "lg")} to="/campaigns/new">
-              <Play aria-hidden="true" className="fill-current" size={14} />
-              Start a Campaign
+            <Link className={buttonClassNames("light", "lg")} to="/initiatives">
+              Explore drives <ArrowRight aria-hidden="true" size={18} />
             </Link>
           </div>
-          <p className="mt-4 max-w-md text-xs leading-5 text-ink/60">
-            Sample campaigns and figures on this preview are demonstrations, not live community activity.
-          </p>
+          <dl className="animate-fade-up mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-white/10 pt-7" style={delay(360)}>
+            {[
+              { term: "Drive types", detail: "Iftar · Sehri · Eid" },
+              { term: "Ways to help", detail: "Give · Serve · Lead" },
+              { term: "Every pledge", detail: "Tracked & receipted" },
+            ].map((item) => (
+              <div key={item.term}>
+                <dt className="text-[11px] font-bold uppercase tracking-[0.16em] text-gold/80">{item.term}</dt>
+                <dd className="mt-1.5 text-sm font-semibold text-white">{item.detail}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
 
-        <div className="relative mx-auto w-full max-w-2xl lg:ml-auto">
-          <div className="absolute -left-3 -top-3 z-0 h-24 w-24 rounded-full border border-gold/70 sm:-left-5 sm:-top-5 sm:h-32 sm:w-32" />
-          <div className="relative z-10 overflow-hidden rounded-lg bg-forest shadow-[0_24px_70px_rgba(18,61,50,0.20)]">
+        <div className="relative mx-auto hidden w-full max-w-xl lg:block">
+          <div aria-hidden="true" className="absolute -inset-6 rounded-[2.5rem] bg-gold/10 blur-3xl" />
+          <div className="animate-fade-up relative overflow-hidden rounded-[2rem] border border-white/10 shadow-[0_40px_80px_rgb(0_0_0/35%)]" style={delay(150)}>
             <img
-              alt="Neighbours gathered around a shared meal"
-              className="aspect-[1.18/1] w-full object-cover sm:aspect-[1.32/1]"
+              alt="An ornate Ramadan lantern glowing warmly against a dark wall"
+              className="aspect-[4/5] w-full object-cover"
               fetchPriority="high"
-              height="900"
-              src="https://images.unsplash.com/photo-1528605248644-14dd04022da1?auto=format&fit=crop&w=1600&q=90"
-              width="1200"
+              height="1250"
+              src="https://images.unsplash.com/photo-1779599790541-2f50889661ed?auto=format&fit=crop&w=1200&q=80"
+              width="1000"
             />
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-forest/90 via-forest/35 to-transparent px-5 pb-5 pt-20 text-white sm:px-7 sm:pb-7">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">
-                Together is a good place to start
-              </p>
-              <p className="mt-2 max-w-sm font-display text-2xl leading-tight sm:text-3xl">
-                One table. Many ways to care.
-              </p>
+            <div className="absolute inset-0 bg-gradient-to-t from-night/80 via-transparent to-transparent" />
+            <div className="absolute inset-x-6 bottom-6">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-gold">Together is a good place to start</p>
+              <p className="mt-2 font-display text-3xl leading-tight text-white">One table. Many ways to care.</p>
             </div>
           </div>
-          <div className="absolute -bottom-5 -right-2 z-20 hidden max-w-[190px] rounded-md border border-forest/10 bg-white p-4 shadow-xl sm:block lg:-right-5">
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-forest-secondary">
-              Ramadan Connect
-            </p>
-            <p className="mt-1 text-sm leading-5 text-ink/75">
-              Community drives, coordinated in one place.
-            </p>
+          <div className="animate-float absolute -left-14 top-16 w-60 rounded-2xl border border-white/60 bg-white/95 p-4 text-ink shadow-lift backdrop-blur">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-forest-secondary"><ShieldCheck aria-hidden="true" size={20} /></span>
+              <div>
+                <p className="text-sm font-semibold text-forest">Verified organizers</p>
+                <p className="text-xs text-ink/55">Reviewed before publishing</p>
+              </div>
+            </div>
+          </div>
+          <div className="animate-float absolute -right-8 bottom-28 w-56 rounded-2xl border border-white/60 bg-white/95 p-4 text-ink shadow-lift backdrop-blur" style={{ animationDelay: "1.6s" }}>
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-gold-soft text-ember"><UsersRound aria-hidden="true" size={20} /></span>
+              <div>
+                <p className="text-sm font-semibold text-forest">Volunteer shifts</p>
+                <p className="text-xs text-ink/55">Pick a time that suits you</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
-      <div aria-hidden="true" className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-forest via-forest-secondary to-gold" />
+      <svg aria-hidden="true" className="absolute inset-x-0 bottom-0 h-12 w-full text-cream" preserveAspectRatio="none" viewBox="0 0 1440 48"><path d="M0 48h1440V20C1200 44 960 48 720 30S240 0 0 24z" fill="currentColor" /></svg>
     </section>
   );
 }

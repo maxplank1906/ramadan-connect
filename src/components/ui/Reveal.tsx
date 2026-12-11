@@ -16,6 +16,12 @@ export function Reveal({ children, className = "", delay = 0, ...props }: Reveal
       return;
     }
 
+    const rect = element.getBoundingClientRect();
+    if (rect.top < window.innerHeight && rect.bottom > 0) {
+      const frame = requestAnimationFrame(() => setIsVisible(true));
+      return () => cancelAnimationFrame(frame);
+    }
+
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry?.isIntersecting) {
@@ -23,7 +29,7 @@ export function Reveal({ children, className = "", delay = 0, ...props }: Reveal
           observer.unobserve(entry.target);
         }
       },
-      { threshold: 0.12 },
+      { threshold: 0.05, rootMargin: "0px 0px -40px 0px" },
     );
 
     observer.observe(element);

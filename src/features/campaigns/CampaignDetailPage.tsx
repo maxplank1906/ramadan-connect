@@ -1,16 +1,10 @@
 import { useEffect, useState } from "react";
-import {
-  ArrowLeft,
-  CalendarDays,
-  CheckCircle2,
-  MapPin,
-  Share2,
-  ShieldCheck,
-  Utensils,
-} from "lucide-react";
-import { Link, useParams } from "react-router";
+import { CalendarDays, CheckCircle2, HandHeart, MapPin, Share2, ShieldCheck, Utensils } from "lucide-react";
+import { useParams } from "react-router";
 import { Button } from "../../components/ui/Button";
 import { ConfirmationDialog } from "../../components/ui/ConfirmationDialog";
+import { Breadcrumbs } from "../../components/ui/Breadcrumbs";
+import { ProgressBar } from "../../components/ui/ProgressBar";
 import { DemoBadge } from "../../components/ui/DemoBadge";
 import { Loading } from "../../components/ui/Loading";
 import { ErrorMessage } from "../../components/ui/ErrorMessage";
@@ -105,15 +99,13 @@ export function CampaignDetailPage() {
   return (
     <article className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link className="inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-semibold text-forest hover:text-forest-secondary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-secondary" to="/initiatives">
-          <ArrowLeft aria-hidden="true" size={17} /> Back to drives
-        </Link>
+        <Breadcrumbs items={[{ label: "Home", to: "/" }, { label: "Explore drives", to: "/initiatives" }, { label: campaign.title }]} />
         {isDemoPreview ? <DemoBadge /> : null}
       </div>
 
       <div className="mt-7 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-10">
         <div className="min-w-0">
-          <div className="relative overflow-hidden rounded-lg bg-forest/10">
+          <div className="animate-fade-up relative overflow-hidden rounded-3xl bg-forest/10 shadow-lift">
             <img
               alt={campaign.imageAlt}
               className="aspect-[4/3] w-full object-cover sm:aspect-[1.7/1]"
@@ -123,7 +115,7 @@ export function CampaignDetailPage() {
               width="1500"
             />
             <div className="absolute left-4 top-4 flex flex-wrap gap-2">
-              <span className="rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-forest shadow-sm">{campaign.category}</span>
+              <span className="rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-forest shadow-sm backdrop-blur">{campaign.category}</span>
             </div>
           </div>
 
@@ -132,13 +124,12 @@ export function CampaignDetailPage() {
               <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[campaign.status]}`}>
                 Campaign status: {campaign.status}
               </span>
-              <span className="text-xs font-semibold uppercase tracking-wide text-forest-secondary">{campaign.id}</span>
             </div>
-            <h1 className="mt-3 max-w-4xl font-display text-4xl leading-tight text-forest sm:text-5xl">{campaign.title}</h1>
+            <h1 className="mt-4 max-w-4xl font-display text-5xl leading-[1.08] text-forest">{campaign.title}</h1>
             <p className="mt-4 max-w-3xl text-base leading-7 text-ink/75">{campaign.description}</p>
           </header>
 
-          <dl className="mt-6 grid gap-4 border-y border-forest/10 py-5 text-sm sm:grid-cols-2">
+          <dl className="mt-8 grid gap-5 rounded-3xl border border-forest/8 bg-white p-6 text-sm shadow-soft sm:grid-cols-2">
             <div>
               <dt className="font-semibold text-ink/55">Organizer</dt>
               <dd className="mt-1 flex flex-wrap items-center gap-2 text-ink">
@@ -165,7 +156,7 @@ export function CampaignDetailPage() {
             </div>
           </dl>
 
-          <section aria-labelledby="meal-progress-heading" className="mt-6 rounded-lg border border-forest/10 bg-white p-5 sm:p-6">
+          <section aria-labelledby="meal-progress-heading" className="mt-6 rounded-3xl border border-forest/8 bg-white p-7 shadow-soft">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 font-semibold text-forest" id="meal-progress-heading">
                 <Utensils aria-hidden="true" size={17} /> Meal distribution progress
@@ -177,16 +168,7 @@ export function CampaignDetailPage() {
                   {mealsDistributed.toLocaleString()} <span className="text-base text-ink/60">confirmed meals distributed</span>
                 </p>
                 <p className="mt-1 text-sm text-ink/65">Target: {mealTarget.toLocaleString()} meals</p>
-                <div
-                  aria-label={`${mealProgress}% of fictional meal target distributed`}
-                  aria-valuemax={100}
-                  aria-valuemin={0}
-                  aria-valuenow={mealProgress}
-                  className="mt-4 h-2.5 overflow-hidden rounded-full bg-forest/10"
-                  role="progressbar"
-                >
-                  <div className="h-full rounded-full bg-forest-secondary transition-[width] duration-500" style={{ width: `${mealProgress}%` }} />
-                </div>
+                <div className="mt-5"><ProgressBar label={`${mealProgress}% of meal target distributed`} value={mealProgress} /></div>
               </>
             ) : (
               <p className="mt-3 text-sm leading-6 text-ink/70">Meal targets and distribution do not apply to this campaign type.</p>
@@ -210,12 +192,12 @@ export function CampaignDetailPage() {
           </section>
         </div>
 
-        <aside aria-label="Campaign actions" className="rounded-lg border border-forest/10 bg-white p-5 shadow-[0_8px_24px_rgba(18,61,50,0.06)] lg:sticky lg:top-6">
+        <aside aria-label="Campaign actions" className="rounded-3xl border border-forest/8 bg-white p-6 shadow-lift lg:sticky lg:top-24">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-forest-secondary">Take part</p>
           <h2 className="mt-2 font-display text-2xl text-forest">Choose how to help</h2>
           <div className="mt-5 grid gap-2.5">
-            <a className={buttonClassNames("primary", "md")} href="#donation">Donate or pledge</a>
-            <a className={buttonClassNames("secondary", "md")} href="#volunteer">Volunteer</a>
+            <a className={buttonClassNames("gold", "md")} href="#donation"><HandHeart aria-hidden="true" size={17} />Donate or pledge</a>
+            <a className={buttonClassNames("primary", "md")} href="#volunteer">Volunteer</a>
             <Button onClick={shareCampaign} type="button" variant="secondary"><Share2 aria-hidden="true" size={17} />Share campaign</Button>
             <Button onClick={() => setContactDialogOpen(true)} type="button" variant="secondary">Contact organizer</Button>
             <a className={buttonClassNames("subtle", "md")} href="#campaign-location-map"><MapPin aria-hidden="true" size={17} />View location on map</a>
@@ -244,7 +226,7 @@ export function CampaignDetailPage() {
         {campaign.coordinates ? (
           <CampaignMap campaigns={[campaign]} center={campaign.coordinates} zoom={11} />
         ) : (
-          <p className="rounded-md border border-forest/10 bg-white px-4 py-3 text-sm text-ink/70">A public map location has not been provided for this campaign.</p>
+          <p className="rounded-2xl border border-forest/10 bg-white px-5 py-4 text-sm text-ink/70">A public map location has not been provided for this campaign.</p>
         )}
       </section>
 

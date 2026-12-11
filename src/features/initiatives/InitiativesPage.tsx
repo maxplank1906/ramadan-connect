@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Button } from "../../components/ui/Button";
 import { ErrorMessage } from "../../components/ui/ErrorMessage";
-import { Loading } from "../../components/ui/Loading";
+import { PageHero } from "../../components/ui/PageHero";
+import { SkeletonCard } from "../../components/ui/Loading";
+import { Reveal } from "../../components/ui/Reveal";
 import { CampaignCard } from "../campaigns/CampaignCard";
 import { CampaignEmptyState } from "./components/CampaignEmptyState";
 import { CampaignFilters, campaignCategoryOptions } from "./components/CampaignFilters";
@@ -15,6 +17,7 @@ type CampaignSort = "upcoming" | "recent" | "ending";
 
 export function InitiativesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const isDonateIntent = searchParams.get("intent") === "donate";
   const categoryParam = searchParams.get("category") ?? "all";
   const categoryValues = new Set(campaignCategoryOptions.map((option) => option.value));
   const category = categoryValues.has(categoryParam as (typeof campaignCategoryOptions)[number]["value"])
@@ -87,19 +90,17 @@ export function InitiativesPage() {
   const visibleCampaigns = sortedCampaigns.slice(0, pageSize);
 
   return (
-    <section className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
-      <div className="flex flex-col gap-3 border-b border-forest/10 pb-7 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-forest-secondary">Community directory</p>
-          <h1 className="mt-3 font-display text-4xl leading-tight text-forest sm:text-5xl">Find a Way to Make a Difference</h1>
-          <p className="mt-3 max-w-2xl text-base leading-7 text-ink/70">
-            Discover published Ramadan and Eid initiatives by campaign, place, and date.
-          </p>
-        </div>
-      </div>
-
-
-      <div className="mt-6">
+    <>
+      <PageHero
+        crumbs={[{ label: "Home", to: "/" }, { label: "Explore drives" }]}
+        description={isDonateIntent
+          ? "Choose a drive below and open it to pledge a contribution. Every drive shows what it needs and how far it has come."
+          : "Discover published Iftar, Sehri, ration and Eid drives by place, date and need — then give, volunteer or follow along."}
+        eyebrow={isDonateIntent ? "Donate to a drive" : "Community directory"}
+        title={isDonateIntent ? "Pick a drive to support this Ramadan." : "Find a way to make a difference."}
+      />
+    <section className="relative mx-auto -mt-8 max-w-7xl px-5 pb-24 sm:px-8">
+      <div>
         <CampaignFilters
           category={category}
           eventDate={eventDate}
@@ -119,7 +120,7 @@ export function InitiativesPage() {
       </div>
 
       <div className="mt-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <p aria-live="polite" className="text-sm text-ink/70">
+        <p aria-live="polite" className="text-sm font-medium text-ink/65">
           {campaignState.status === "ready"
             ? `${sortedCampaigns.length} published ${sortedCampaigns.length === 1 ? "campaign" : "campaigns"} found`
             : campaignState.status === "error" ? "Published campaigns unavailable" : "Loading published campaigns"}
@@ -129,8 +130,8 @@ export function InitiativesPage() {
 
       <div className="mt-5">
         {campaignState.status === "loading" ? (
-          <div className="rounded-lg border border-forest/10 bg-white px-5 py-12 text-center">
-            <Loading label="Loading published campaigns…" />
+          <div aria-label="Loading published campaigns" className="grid gap-6 md:grid-cols-2 xl:grid-cols-3" role="status">
+            {[0, 1, 2].map((item) => <SkeletonCard key={item} />)}
           </div>
         ) : null}
 
@@ -144,13 +145,17 @@ export function InitiativesPage() {
         ) : null}
 
         {campaignState.status === "ready" && sortedCampaigns.length === 0 ? (
-          <CampaignEmptyState onClear={clearFilters} />
+          <CampaignEmptyState hasActiveFilters={hasActiveFilters} onClear={clearFilters} />
         ) : null}
 
         {campaignState.status === "ready" && sortedCampaigns.length > 0 && view === "list" ? (
           <>
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-              {visibleCampaigns.map((campaign) => <CampaignCard campaign={campaign} key={campaign.slug} />)}
+            <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+              {visibleCampaigns.map((campaign, index) => (
+                <Reveal delay={(index % 3) * 80} key={campaign.slug}>
+                  <CampaignCard campaign={campaign} />
+                </Reveal>
+              ))}
             </div>
             {visibleCampaigns.length < sortedCampaigns.length ? (
               <div className="mt-8 flex justify-center">
@@ -167,5 +172,6 @@ export function InitiativesPage() {
         ) : null}
       </div>
     </section>
+    </>
   );
 }

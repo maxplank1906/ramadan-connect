@@ -1,118 +1,106 @@
-import { ArrowUpRight, CalendarDays, MapPin, ShieldCheck, Utensils } from "lucide-react";
+import { ArrowUpRight, CalendarDays, MapPin, ShieldCheck } from "lucide-react";
 import { Link } from "react-router";
 import type { DemoCampaign } from "./demoCampaigns";
-import { Card } from "../../components/ui/Card";
-import { buttonClassNames } from "../../components/ui/buttonStyles";
+import { Badge } from "../../components/ui/Badge";
+import { DemoBadge } from "../../components/ui/DemoBadge";
+import { ProgressBar } from "../../components/ui/ProgressBar";
 
 interface CampaignCardProps {
   campaign: DemoCampaign;
+  isDemo?: boolean;
 }
 
-export function CampaignCard({ campaign }: CampaignCardProps) {
+const pkr = new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", maximumFractionDigits: 0 });
+
+const statusTone = {
+  Open: "success",
+  "Filling fast": "warning",
+  Closed: "neutral",
+  Completed: "forest",
+} as const;
+
+export function CampaignCard({ campaign, isDemo = false }: CampaignCardProps) {
   const targetMeals = campaign.targetMeals;
-  const mealsDistributed = campaign.confirmedMealsDistributed;
-  const hasMealTarget = targetMeals !== null;
-  const progress = hasMealTarget && mealsDistributed !== null && targetMeals > 0
-    ? Math.min(100, Math.round((mealsDistributed / targetMeals) * 100))
-    : 0;
-  const statusStyles: Record<DemoCampaign["status"], string> = {
-    Open: "bg-emerald-50 text-emerald-900",
-    "Filling fast": "bg-amber-50 text-amber-900",
-    Closed: "bg-slate-100 text-slate-700",
-    Completed: "bg-forest/10 text-forest",
-  };
-  const eventDate = new Intl.DateTimeFormat("en-PK", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(`${campaign.eventDate}T12:00:00`));
+  const mealsDistributed = campaign.confirmedMealsDistributed ?? 0;
+  const progress = targetMeals && targetMeals > 0 ? (mealsDistributed / targetMeals) * 100 : 0;
+  const fundingProgress = campaign.amountTarget > 0 ? (campaign.amountPledged / campaign.amountTarget) * 100 : 0;
+  const eventDate = new Intl.DateTimeFormat("en-PK", { day: "numeric", month: "short", year: "numeric" })
+    .format(new Date(`${campaign.eventDate}T12:00:00`));
 
   return (
-    <Card className="group overflow-hidden p-0 shadow-[0_8px_24px_rgba(18,61,50,0.06)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_16px_34px_rgba(18,61,50,0.12)]">
-      <Link
-        aria-label={`View campaign: ${campaign.title}`}
-        className="block focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-forest-secondary"
-        to={`/campaigns/${campaign.id}`}
-      >
-        <div className="relative aspect-[4/3] overflow-hidden bg-forest/10">
-          <img
-            alt={campaign.imageAlt}
-            className="size-full object-cover transition duration-500 group-hover:scale-[1.035]"
-            height="720"
-            loading="lazy"
-            src={campaign.image}
-            width="960"
-          />
-          <div className="absolute left-4 top-4 flex flex-wrap gap-2">
-            <span className="rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-forest shadow-sm">
-              {campaign.category}
-            </span>
-          </div>
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-forest/8 bg-white shadow-soft transition duration-300 hover:-translate-y-1.5 hover:shadow-lift">
+      <div className="relative aspect-[16/11] overflow-hidden bg-forest/10">
+        <img
+          alt={campaign.imageAlt}
+          className="size-full object-cover transition duration-700 group-hover:scale-[1.06]"
+          height="660"
+          loading="lazy"
+          src={campaign.image}
+          width="960"
+        />
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-night/55 via-transparent to-transparent" />
+        <div className="absolute inset-x-4 top-4 flex items-start justify-between gap-2">
+          <span className="rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-forest shadow-sm backdrop-blur">{campaign.category}</span>
+          {isDemo ? <DemoBadge /> : null}
         </div>
-        <div className="p-5 sm:p-6">
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="font-display text-xl leading-snug text-forest sm:text-2xl">
-              {campaign.title}
-            </h3>
-            <ArrowUpRight aria-hidden="true" className="mt-1 shrink-0 text-forest-secondary" size={19} />
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink/70">
-            <span>Organized by {campaign.organizer}</span>
-            {campaign.organizerVerifiedDemo ? (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-forest-secondary">
-                <ShieldCheck aria-hidden="true" size={14} /> Verified organizer
-              </span>
-            ) : null}
-          </div>
-          <p className="mt-3 flex items-start gap-1.5 text-sm leading-5 text-ink/65">
-            <MapPin aria-hidden="true" className="mt-0.5 shrink-0" size={15} />
-            <span>{campaign.location}</span>
-          </p>
-          <p className="mt-2 flex items-center gap-1.5 text-sm text-ink/65">
-            <CalendarDays aria-hidden="true" size={15} />
-            {eventDate} · {campaign.eventTime}
-          </p>
+        <p className="absolute bottom-3 left-4 flex items-center gap-1.5 text-sm font-semibold text-white">
+          <CalendarDays aria-hidden="true" size={15} /> {eventDate}
+        </p>
+      </div>
 
-          <div className="mt-4 flex items-center justify-between gap-2 border-t border-forest/10 pt-4">
-            <span className="text-xs font-semibold text-ink/55">Campaign status</span>
-            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[campaign.status]}`}>
-              {campaign.status}
-            </span>
-          </div>
+      <div className="flex flex-1 flex-col p-6">
+        <div className="flex items-center justify-between gap-3">
+          <Badge tone={statusTone[campaign.status]}>
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-current" /> {campaign.status}
+          </Badge>
+          <span className="text-xs text-ink/50">{campaign.eventTime}</span>
+        </div>
+        <h3 className="mt-4 font-display text-[1.45rem] leading-snug text-forest">
+          <Link
+            className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none group-focus-within:underline"
+            to={`/campaigns/${campaign.id}`}
+          >
+            {campaign.title}
+          </Link>
+        </h3>
+        <p className="mt-2 flex items-center gap-1.5 text-sm text-ink/65">
+          {campaign.organizer}
+          {campaign.organizerVerifiedDemo ? <ShieldCheck aria-label="Verified organizer" className="text-forest-secondary" size={15} /> : null}
+        </p>
+        <p className="mt-1.5 flex items-start gap-1.5 text-sm leading-5 text-ink/55">
+          <MapPin aria-hidden="true" className="mt-0.5 shrink-0" size={14} />
+          <span className="line-clamp-1">{campaign.location}</span>
+        </p>
 
-          <div className="mt-3 border-t border-forest/10 pt-4">
-            {hasMealTarget ? (
-              <>
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <p className="leading-5 text-ink/60">
-                    <Utensils aria-hidden="true" className="mb-1 text-forest-secondary" size={15} />
-                    <strong className="block text-sm text-forest">{targetMeals.toLocaleString()}</strong>
-                    Meals target
-                  </p>
-                  <p className="leading-5 text-ink/60">
-                    <ShieldCheck aria-hidden="true" className="mb-1 text-forest-secondary" size={15} />
-                    <strong className="block text-sm text-forest">{mealsDistributed?.toLocaleString() ?? "Not recorded"}</strong>
-                    Confirmed distributed
-                  </p>
-                </div>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-forest/10" role="presentation">
-                  <div className="h-full rounded-full bg-forest-secondary" style={{ width: `${progress}%` }} />
-                </div>
-              </>
-            ) : (
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <p className="leading-5 text-ink/60"><strong className="block text-sm text-forest">Not applicable</strong>Meals target</p>
-                <p className="leading-5 text-ink/60"><strong className="block text-sm text-forest">Not applicable</strong>Meals distributed</p>
+        <div className="mt-auto pt-6">
+          {campaign.amountTarget > 0 ? (
+            <>
+              <div className="mb-2 flex items-baseline justify-between gap-3 text-sm">
+                <span className="min-w-0 truncate"><strong className="font-display text-lg text-forest">{pkr.format(campaign.amountPledged)}</strong> <span className="text-ink/55">pledged of {pkr.format(campaign.amountTarget)}</span></span>
+                <span className="shrink-0 font-semibold text-ember">{Math.round(fundingProgress)}%</span>
               </div>
-            )}
-          </div>
-
-          <span className={`${buttonClassNames("secondary", "sm")} mt-5 w-full`}>
-            View details
-            <ArrowUpRight aria-hidden="true" size={16} />
+              <ProgressBar label={`${Math.round(fundingProgress)}% of funding goal pledged`} tone="gold" value={fundingProgress} />
+              {targetMeals ? <p className="mt-2.5 text-xs text-ink/50">{mealsDistributed.toLocaleString()} of {targetMeals.toLocaleString()} meals distributed</p> : null}
+            </>
+          ) : targetMeals ? (
+            <>
+              <div className="mb-2 flex items-baseline justify-between text-sm">
+                <span><strong className="font-display text-lg text-forest">{mealsDistributed.toLocaleString()}</strong> <span className="text-ink/55">of {targetMeals.toLocaleString()} meals</span></span>
+                <span className="font-semibold text-forest-secondary">{Math.round(progress)}%</span>
+              </div>
+              <ProgressBar label={`${Math.round(progress)}% of meal target distributed`} value={progress} />
+            </>
+          ) : (
+            <p className="rounded-xl bg-cream px-3 py-2.5 text-sm text-ink/60">Support in kind — no meal target for this drive.</p>
+          )}
+          <span className="mt-5 flex items-center justify-between border-t border-forest/8 pt-4 text-sm font-semibold text-forest">
+            View drive
+            <span className="flex size-8 items-center justify-center rounded-full bg-cream transition-all duration-300 group-hover:bg-gold group-hover:text-night">
+              <ArrowUpRight aria-hidden="true" size={16} />
+            </span>
           </span>
         </div>
-      </Link>
-    </Card>
+      </div>
+    </article>
   );
 }

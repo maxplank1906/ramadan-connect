@@ -1,11 +1,13 @@
 import type { HTMLAttributes } from "react";
 
-interface CardProps extends HTMLAttributes<HTMLElement> {}
+interface CardProps extends HTMLAttributes<HTMLElement> {
+  interactive?: boolean;
+}
 
-export function Card({ className = "", ...props }: CardProps) {
+export function Card({ className = "", interactive = false, ...props }: CardProps) {
   return (
     <article
-      className={`rounded-lg border border-forest/10 bg-white p-5 sm:p-6 ${className}`}
+      className={`rounded-2xl border border-forest/8 bg-white p-5 shadow-soft sm:p-6 ${interactive ? "transition duration-300 hover:-translate-y-1 hover:shadow-lift" : ""} ${className}`}
       {...props}
     />
   );

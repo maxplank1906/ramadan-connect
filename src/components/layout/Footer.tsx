@@ -1,33 +1,68 @@
 import { Link } from "react-router";
-import { MoonStar } from "lucide-react";
+import { ArrowRight, MoonStar } from "lucide-react";
+import { buttonClassNames } from "../ui/buttonStyles";
+
+const columns = [
+  { title: "Take part", links: [
+    { to: "/initiatives", label: "Explore drives" },
+    { to: "/initiatives?category=iftar", label: "Iftar drives" },
+    { to: "/initiatives?category=sehri", label: "Sehri drives" },
+    { to: "/initiatives?category=food-rescue", label: "Food rescue" },
+  ] },
+  { title: "Get involved", links: [
+    { to: "/sign-up?role=donor", label: "Become a donor" },
+    { to: "/sign-up?role=volunteer", label: "Volunteer" },
+    { to: "/sign-up?role=organizer", label: "Organize a drive" },
+    { to: "/sign-in", label: "Log in" },
+  ] },
+  { title: "Learn", links: [
+    { to: "/how-it-works", label: "How it works" },
+    { to: "/about", label: "About us" },
+    { to: "/initiatives?category=eid-support", label: "Eid support" },
+  ] },
+];
 
 export function Footer() {
   return (
-    <footer className="border-t border-forest/15 bg-cream">
-      <div className="mx-auto grid max-w-7xl gap-8 px-5 py-9 sm:grid-cols-[1fr_auto] sm:items-end sm:px-8 sm:py-11">
-        <div>
-          <Link
-            className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-forest focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-secondary"
-            to="/"
-          >
-            <MoonStar aria-hidden="true" size={18} />
-            Ramadan Connect
+    <footer className="lantern-glow relative overflow-hidden text-cream">
+      <div aria-hidden="true" className="pattern-geo absolute inset-0 opacity-[0.1]" />
+      <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
+        <div className="flex flex-col items-start justify-between gap-6 border-b border-white/10 py-12 lg:flex-row lg:items-center">
+          <div>
+            <p className="font-display text-3xl leading-tight text-white lg:text-4xl">This Ramadan, let no table stay empty.</p>
+            <p className="mt-2 text-cream/65">Find a drive near you and give in the way that suits you.</p>
+          </div>
+          <Link className={buttonClassNames("gold", "lg")} to="/initiatives">
+            Find a drive <ArrowRight aria-hidden="true" size={18} />
           </Link>
-          <p className="mt-3 max-w-md text-sm leading-6 text-ink/65">
-            A community coordination space for Ramadan and Eid initiatives.
-          </p>
         </div>
-        <nav aria-label="Footer navigation" className="flex flex-wrap gap-x-5 gap-y-3 text-sm font-medium text-forest/80">
-          <Link className="hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-secondary" to="/initiatives">Explore drives</Link>
-          <Link className="hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-secondary" to="/how-it-works">How it works</Link>
-          <Link className="hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-secondary" to="/about">About</Link>
-          <Link className="hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-secondary" to="/sign-in">Login</Link>
-        </nav>
-      </div>
-      <div className="border-t border-forest/10">
-        <p className="mx-auto max-w-7xl px-5 py-4 text-xs text-ink/55 sm:px-8">
-          Ramadan Connect coordinates community efforts; it does not guarantee fulfillment or provide emergency response.
-        </p>
+        <div className="grid gap-10 py-12 lg:grid-cols-[1.4fr_repeat(3,1fr)]">
+          <div>
+            <Link className="inline-flex items-center gap-3 text-white" to="/">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-gold text-night"><MoonStar aria-hidden="true" size={20} /></span>
+              <span className="font-display text-xl">Ramadan Connect</span>
+            </Link>
+            <p className="mt-4 max-w-xs text-sm leading-6 text-cream/60">
+              Bringing donors, volunteers and community organizers together for Iftar, Sehri, ration and Eid drives across Pakistan.
+            </p>
+          </div>
+          {columns.map((column) => (
+            <nav aria-label={column.title} key={column.title}>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-gold">{column.title}</p>
+              <ul className="mt-4 grid gap-2.5">
+                {column.links.map((link) => (
+                  <li key={link.label}>
+                    <Link className="text-sm text-cream/70 transition-colors hover:text-white" to={link.to}>{link.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+        </div>
+        <div className="flex flex-col gap-2 border-t border-white/10 py-6 text-xs text-cream/45 sm:flex-row sm:justify-between">
+          <p>© {new Date().getFullYear()} Ramadan Connect. Built for community, with care.</p>
+          <p>Ramadan Connect coordinates community efforts; it is not an emergency service.</p>
+        </div>
       </div>
     </footer>
   );

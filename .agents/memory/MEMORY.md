@@ -1,0 +1,1 @@
+- [Lantern Light design system](design-system.md) — visual direction, laptop-first, and the shared page/dashboard shells new screens must reuse.

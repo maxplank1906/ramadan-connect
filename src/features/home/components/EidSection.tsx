@@ -5,46 +5,44 @@ import { Reveal } from "../../../components/ui/Reveal";
 
 export function EidSection() {
   return (
-    <section className="overflow-hidden bg-forest text-cream" id="eid-for-everyone">
-      <div className="mx-auto grid max-w-7xl items-center gap-9 px-5 py-14 sm:px-8 sm:py-18 lg:grid-cols-[1fr_0.95fr] lg:gap-16 lg:py-20">
-        <Reveal>
-          <div className="relative overflow-hidden rounded-lg">
-            <img
-              alt="Colourful garments displayed for families choosing Eid clothing"
-              className="aspect-[4/3] w-full object-cover"
-              height="900"
-              loading="lazy"
-              src="https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1400&q=85"
-              width="1200"
-            />
-            <span className="absolute left-4 top-4 rounded-full bg-cream px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-forest">
-              Eid for everyone · demo
-            </span>
-          </div>
-        </Reveal>
-        <Reveal delay={90}>
-          <div className="max-w-xl">
-            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-gold">
-              <Gift aria-hidden="true" size={16} /> Eid for everyone
-            </p>
-            <h2 className="mt-4 font-display text-3xl leading-tight sm:text-4xl">
-              Let every family choose a little joy.
-            </h2>
-            <p className="mt-4 text-base leading-7 text-cream/75">
-              Eid campaigns can bring clothing, gifts, and thoughtful essentials within reach while giving families room to choose what feels right for them.
-            </p>
-            <p className="mt-3 text-sm leading-6 text-cream/60">
-              This section describes a possible community initiative. No live campaign or distribution is currently connected.
-            </p>
-            <Link className={`${buttonClassNames("secondary", "md")} mt-6 border-cream/20 bg-cream text-forest hover:bg-white`} to="/initiatives?category=eid-support">
-              Explore Eid drives <ArrowRight aria-hidden="true" size={17} />
-            </Link>
-            <div className="mt-8 flex items-center gap-2 text-xs text-cream/55">
-              <Heart aria-hidden="true" className="text-gold" size={15} />
-              A community effort, built with dignity and care.
+    <section className="py-24" id="eid-for-everyone">
+      <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        <div className="lantern-glow relative grid items-center gap-12 overflow-hidden rounded-[2.5rem] p-10 text-cream shadow-lift lg:grid-cols-[1fr_1fr] lg:p-14">
+          <div aria-hidden="true" className="pattern-geo absolute inset-0 opacity-[0.1]" />
+          <Reveal className="relative">
+            <div className="relative overflow-hidden rounded-3xl">
+              <img
+                alt="Smiling children gathered together"
+                className="aspect-[4/3] w-full object-cover transition duration-700 hover:scale-105"
+                height="900"
+                loading="lazy"
+                src="https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=1400&q=80"
+                width="1200"
+              />
+              <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-forest shadow">
+                <Gift aria-hidden="true" size={13} /> Eid for everyone
+              </span>
             </div>
-          </div>
-        </Reveal>
+          </Reveal>
+          <Reveal className="relative" delay={120}>
+            <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-gold">
+              <span aria-hidden="true" className="inline-block size-1.5 rotate-45 bg-gold" /> Eid support
+            </p>
+            <h2 className="mt-4 font-display text-4xl leading-tight text-white lg:text-5xl">Let every family choose a little joy.</h2>
+            <p className="mt-5 max-w-lg text-base leading-7 text-cream/70">
+              Eid drives bring new clothes, gifts and festive essentials within reach — while letting families choose what feels right for them, with dignity.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link className={buttonClassNames("gold", "md")} to="/initiatives?category=eid-support">
+                Explore Eid drives <ArrowRight aria-hidden="true" size={17} />
+              </Link>
+              <Link className={buttonClassNames("light", "md")} to="/sign-up?role=donor">Become a donor</Link>
+            </div>
+            <p className="mt-8 flex items-center gap-2 text-xs text-cream/50">
+              <Heart aria-hidden="true" className="text-gold" size={14} /> Built with dignity and care.
+            </p>
+          </Reveal>
+        </div>
       </div>
     </section>
   );

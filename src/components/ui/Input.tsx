@@ -24,12 +24,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     <div className="grid gap-1.5">
       <label className="text-sm font-semibold text-ink" htmlFor={inputId}>
         {label}
-        {required ? <span className="ml-1 text-forest-secondary">Required</span> : null}
+        {required ? <><span aria-hidden="true" className="ml-0.5 text-ember">*</span><span className="sr-only"> (required)</span></> : null}
       </label>
       <input
         aria-describedby={descriptionIds || undefined}
         aria-invalid={error ? true : undefined}
-        className={`min-h-11 w-full rounded-md border border-forest/20 bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink/45 focus:border-forest-secondary focus:outline-2 focus:outline-offset-2 focus:outline-forest-secondary disabled:cursor-not-allowed disabled:bg-cream ${className}`}
+        className={`min-h-12 w-full rounded-xl border border-forest/15 bg-white px-4 py-2.5 text-base text-ink shadow-[inset_0_1px_2px_rgb(15_59_48/4%)] transition placeholder:text-ink/40 hover:border-forest/30 focus:border-forest-secondary focus:outline-none focus:ring-4 focus:ring-forest-secondary/12 disabled:cursor-not-allowed disabled:bg-cream ${className}`}
         id={inputId}
         ref={ref}
         required={required}

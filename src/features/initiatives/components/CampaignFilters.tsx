@@ -48,7 +48,7 @@ export function CampaignFilters({
   status,
 }: CampaignFiltersProps) {
   return (
-    <section aria-label="Filter campaigns" className="rounded-lg border border-forest/10 bg-white p-4 shadow-[0_8px_24px_rgba(18,61,50,0.05)] sm:p-6">
+    <section aria-label="Filter campaigns" className="rounded-3xl border border-forest/8 bg-white p-6 shadow-lift">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="w-full sm:max-w-xl">
           <Input
@@ -59,7 +59,7 @@ export function CampaignFilters({
             type="search"
             value={search}
           />
-          <p className="mt-1 text-xs text-ink/55">Search campaign names, organizers, and locations.</p>
+          
         </div>
         <Button disabled={!hasActiveFilters} onClick={onClear} size="sm" type="button" variant="secondary">
           Clear filters
@@ -72,7 +72,7 @@ export function CampaignFilters({
           {campaignCategoryOptions.map((option) => (
             <button
               aria-pressed={category === option.value}
-              className={`min-h-10 rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-secondary ${category === option.value ? "border-forest bg-forest text-white" : "border-forest/20 bg-cream text-forest hover:border-forest/45 hover:bg-white"}`}
+              className={`min-h-10 rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-secondary ${category === option.value ? "border-forest bg-forest text-white shadow-[0_6px_16px_rgb(15_59_48/22%)]" : "border-forest/12 bg-cream/70 text-forest hover:-translate-y-0.5 hover:border-gold hover:bg-white"}`}
               key={option.value}
               onClick={() => onCategoryChange(option.value)}
               type="button"
@@ -83,11 +83,11 @@ export function CampaignFilters({
         </div>
       </fieldset>
 
-      <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-6 grid gap-4 border-t border-forest/8 pt-6 sm:grid-cols-2 lg:grid-cols-4">
         <label className="grid content-start gap-1.5 text-sm font-semibold text-ink" htmlFor="campaign-location">
           Location
           <select
-            className="min-h-11 rounded-md border border-forest/20 bg-white px-3 text-base font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-secondary"
+            className="min-h-12 rounded-xl border border-forest/15 bg-white px-3.5 text-base font-normal text-ink transition hover:border-forest/30 focus:border-forest-secondary focus:outline-none focus:ring-4 focus:ring-forest-secondary/12"
             id="campaign-location"
             onChange={(event) => onLocationChange(event.target.value)}
             value={location}
@@ -107,7 +107,7 @@ export function CampaignFilters({
         <label className="grid content-start gap-1.5 text-sm font-semibold text-ink" htmlFor="campaign-status">
           Campaign status
           <select
-            className="min-h-11 rounded-md border border-forest/20 bg-white px-3 text-base font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-secondary"
+            className="min-h-12 rounded-xl border border-forest/15 bg-white px-3.5 text-base font-normal text-ink transition hover:border-forest/30 focus:border-forest-secondary focus:outline-none focus:ring-4 focus:ring-forest-secondary/12"
             id="campaign-status"
             onChange={(event) => onStatusChange(event.target.value)}
             value={status}
@@ -120,7 +120,7 @@ export function CampaignFilters({
         <label className="grid content-start gap-1.5 text-sm font-semibold text-ink" htmlFor="campaign-sort">
           Sort by
           <select
-            className="min-h-11 rounded-md border border-forest/20 bg-white px-3 text-base font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-secondary"
+            className="min-h-12 rounded-xl border border-forest/15 bg-white px-3.5 text-base font-normal text-ink transition hover:border-forest/30 focus:border-forest-secondary focus:outline-none focus:ring-4 focus:ring-forest-secondary/12"
             id="campaign-sort"
             onChange={(event) => onSortChange(event.target.value)}
             value={sort}

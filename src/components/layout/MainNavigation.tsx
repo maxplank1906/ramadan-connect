@@ -1,141 +1,181 @@
-import { useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router";
-import { Menu, MoonStar, X } from "lucide-react";
-import { Button } from "../ui/Button";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import { ChevronDown, HandHeart, LayoutDashboard, LogOut, Menu, MoonStar, ShieldCheck, Building2, UserRound, X } from "lucide-react";
 import { buttonClassNames } from "../ui/buttonStyles";
 import { useAuth } from "../../features/auth/AuthProvider";
 
 const navigationItems = [
-  { to: "/", label: "Home" },
-  { to: "/initiatives", label: "Explore Drives" },
-  { to: "/how-it-works", label: "How It Works" },
-  { to: "/about", label: "About" },
+  { to: "/", label: "Home", end: true },
+  { to: "/initiatives", label: "Explore Drives", end: false },
+  { to: "/how-it-works", label: "How It Works", end: false },
+  { to: "/about", label: "About", end: false },
 ];
 
-export function MainNavigation() {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [logoutError, setLogoutError] = useState("");
-  const { isLoading, roles, signOut, user } = useAuth();
-  const navigate = useNavigate();
-  const dashboardPath = roles.includes("admin") ? "/admin" : roles.includes("organizer") ? "/organizer" : "/dashboard";
-  const dashboardLabel = roles.includes("admin") ? "Admin dashboard" : roles.includes("organizer") ? "Organizer dashboard" : "My dashboard";
+function useScrolled(offset = 8) {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > offset);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [offset]);
+  return scrolled;
+}
 
-  function closeMenu() {
-    setIsMenuOpen(false);
-  }
+function initialsFor(name: string | undefined, email: string | undefined) {
+  const source = name?.trim() || email || "?";
+  const parts = source.split(/[\s@.]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
+}
+
+function AccountMenu() {
+  const { profile, roles, signOut, user } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+  const menuRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => setOpen(false), [location.pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onClick = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onClick); document.removeEventListener("keydown", onKey); };
+  }, [open]);
 
   async function handleSignOut() {
-    setLogoutError("");
-    const error = await signOut();
-    if (error) {
-      setLogoutError(error);
-      return;
-    }
-    closeMenu();
+    setError("");
+    const result = await signOut();
+    if (result) { setError(result); return; }
+    setOpen(false);
     navigate("/");
   }
 
-  function accountActions(mobile = false) {
-    if (isLoading) {
-      return <span className="px-3 py-2 text-sm text-ink/60" role="status">Checking account...</span>;
-    }
-    if (user) {
-      return (
-        <>
-          <Link className={buttonClassNames("secondary", mobile ? "md" : "sm")} onClick={closeMenu} to={dashboardPath}>{dashboardLabel}</Link>
-          <Button className={mobile ? "w-full" : ""} onClick={() => void handleSignOut()} size={mobile ? "md" : "sm"} type="button" variant="subtle">Log out</Button>
-        </>
-      );
-    }
-    return (
-      <>
-        <Link className={buttonClassNames("secondary", mobile ? "md" : "sm")} onClick={closeMenu} to="/sign-in">Login</Link>
-        <Link className={buttonClassNames("primary", mobile ? "md" : "sm")} onClick={closeMenu} to="/sign-up">Join the Movement</Link>
-      </>
-    );
-  }
+  const links = [
+    ...(!roles.includes("admin") && !roles.includes("organizer") ? [{ to: "/dashboard", label: "My dashboard", icon: LayoutDashboard }] : []),
+    ...(roles.includes("organizer") ? [{ to: "/organizer", label: "Organizer workspace", icon: Building2 }] : []),
+    ...(roles.includes("admin") ? [{ to: "/admin", label: "Admin console", icon: ShieldCheck }] : []),
+    { to: "/profile-setup", label: "Profile & preferences", icon: UserRound },
+  ];
+  const name = profile?.full_name || user?.email || "Account";
 
   return (
-    <header className="border-b border-forest/10 bg-cream">
-      <div className="mx-auto flex min-h-18 max-w-7xl items-center justify-between gap-4 px-5 py-3 sm:px-8">
-        <Link
-          className="flex min-w-0 items-center gap-3 rounded-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-secondary"
-          to="/"
-          onClick={closeMenu}
-        >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-forest text-cream">
-            <MoonStar aria-hidden="true" size={21} strokeWidth={1.8} />
+    <div className="relative" ref={menuRef}>
+      <button
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="flex items-center gap-2 rounded-full border border-forest/12 bg-white py-1 pl-1 pr-3 text-sm font-semibold text-forest shadow-soft transition hover:border-forest/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-secondary"
+        onClick={() => setOpen((value) => !value)}
+        type="button"
+      >
+        <span className="flex size-8 items-center justify-center rounded-full bg-forest text-xs font-bold text-gold">{initialsFor(profile?.full_name, user?.email)}</span>
+        <span className="max-w-28 truncate">{name.split(" ")[0]}</span>
+        <ChevronDown aria-hidden="true" className={`transition-transform ${open ? "rotate-180" : ""}`} size={15} />
+      </button>
+      {open ? (
+        <div className="animate-menu absolute right-0 top-[calc(100%+10px)] z-50 w-64 overflow-hidden rounded-2xl border border-forest/10 bg-white shadow-lift" role="menu">
+          <div className="border-b border-forest/8 bg-cream/70 px-4 py-3">
+            <p className="truncate text-sm font-semibold text-forest">{name}</p>
+            {user?.email ? <p className="truncate text-xs text-ink/55">{user.email}</p> : null}
+          </div>
+          <div className="grid p-1.5">
+            {links.map(({ icon: Icon, label, to }) => (
+              <Link className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink/80 transition hover:bg-cream hover:text-forest" key={to} role="menuitem" to={to}>
+                <Icon aria-hidden="true" className="text-forest-secondary" size={17} /> {label}
+              </Link>
+            ))}
+            <button className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-800 transition hover:bg-red-50" onClick={() => void handleSignOut()} role="menuitem" type="button">
+              <LogOut aria-hidden="true" size={17} /> Log out
+            </button>
+          </div>
+          {error ? <p className="px-4 pb-3 text-xs text-red-800" role="alert">{error}</p> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function MainNavigation() {
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { isLoading, user } = useAuth();
+  const scrolled = useScrolled();
+  const location = useLocation();
+
+  useEffect(() => setIsMenuOpen(false), [location.pathname]);
+
+  const linkClass = ({ isActive }: { isActive: boolean }) =>
+    `relative rounded-full px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-secondary ${
+      isActive ? "bg-forest/7 text-forest" : "text-ink/65 hover:text-forest"
+    }`;
+
+  return (
+    <header className={`sticky top-0 z-[500] border-b transition-all duration-300 ${scrolled ? "border-forest/10 bg-cream/85 shadow-[0_6px_24px_rgb(15_59_48/6%)] backdrop-blur-xl" : "border-transparent bg-cream"}`}>
+      <div className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-6 px-5 sm:px-8">
+        <Link className="group flex min-w-0 items-center gap-3 rounded-xl text-forest focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-secondary" to="/">
+          <span className="relative flex size-10 shrink-0 items-center justify-center rounded-xl bg-forest text-gold shadow-[0_6px_16px_rgb(15_59_48/25%)] transition-transform duration-300 group-hover:rotate-[8deg]">
+            <MoonStar aria-hidden="true" size={20} strokeWidth={1.9} />
           </span>
-          <span className="min-w-0">
-            <span className="block truncate font-display text-lg leading-tight sm:text-xl">
-              Ramadan Connect
-            </span>
-            <span className="hidden text-xs text-ink/65 sm:block">
-              Community coordination
-            </span>
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate font-display text-xl font-medium">Ramadan Connect</span>
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-ink/45">Give · Serve · Connect</span>
           </span>
         </Link>
 
-        <nav aria-label="Main navigation" className="hidden items-center gap-5 lg:flex xl:gap-7">
+        <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
           {navigationItems.map((item) => (
-            <NavLink
-              className={({ isActive }) =>
-                `rounded-sm py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-secondary ${
-                  isActive ? "text-forest" : "text-ink/70 hover:text-forest"
-                }`
-              }
-              key={item.to}
-              to={item.to}
-            >
-              {item.label}
-            </NavLink>
+            <NavLink className={linkClass} end={item.end} key={item.to} to={item.to}>{item.label}</NavLink>
           ))}
-          {accountActions()}
-          {logoutError ? <p className="max-w-44 text-xs leading-4 text-red-800" role="alert">{logoutError}</p> : null}
         </nav>
 
-        <Button
+        <div className="hidden items-center gap-2.5 lg:flex">
+          <Link className={buttonClassNames("gold", "sm")} to="/initiatives?intent=donate">
+            <HandHeart aria-hidden="true" size={16} /> Donate
+          </Link>
+          {isLoading ? (
+            <span aria-label="Checking account" className="skeleton h-10 w-28 rounded-full" role="status" />
+          ) : user ? (
+            <AccountMenu />
+          ) : (
+            <>
+              <Link className={buttonClassNames("subtle", "sm")} to="/sign-in">Log in</Link>
+              <Link className={buttonClassNames("primary", "sm")} to="/sign-up">Join the movement</Link>
+            </>
+          )}
+        </div>
+
+        <button
           aria-controls="mobile-navigation"
           aria-expanded={isMenuOpen}
           aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-          className="lg:hidden"
+          className="rounded-full p-2.5 text-forest hover:bg-forest/6 lg:hidden"
           onClick={() => setIsMenuOpen((open) => !open)}
-          size="sm"
           type="button"
-          variant="subtle"
         >
-          {isMenuOpen ? (
-            <X aria-hidden="true" size={21} />
-          ) : (
-            <Menu aria-hidden="true" size={21} />
-          )}
-        </Button>
+          {isMenuOpen ? <X aria-hidden="true" size={21} /> : <Menu aria-hidden="true" size={21} />}
+        </button>
       </div>
 
-      <nav
-        aria-label="Mobile navigation"
-        className={`${isMenuOpen ? "grid" : "hidden"} gap-1 border-t border-forest/10 px-5 py-3 lg:hidden`}
-        id="mobile-navigation"
-      >
-        {navigationItems.map((item) => (
-          <NavLink
-            className={({ isActive }) =>
-              `rounded-md px-3 py-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-secondary ${
-                isActive ? "bg-white text-forest" : "text-ink/75 hover:bg-white/70"
-              }`
-            }
-            key={item.to}
-            onClick={closeMenu}
-            to={item.to}
-          >
-            {item.label}
-          </NavLink>
-        ))}
-        <div className="mt-2 grid grid-cols-2 items-center gap-2">
-          {accountActions(true)}
-        </div>
-        {logoutError ? <p className="mt-2 text-sm text-red-800" role="alert">{logoutError}</p> : null}
-      </nav>
+      {isMenuOpen ? (
+        <nav aria-label="Mobile navigation" className="animate-menu grid gap-1 border-t border-forest/10 bg-cream px-5 py-4 lg:hidden" id="mobile-navigation">
+          {navigationItems.map((item) => (
+            <NavLink className={({ isActive }) => `rounded-xl px-3 py-2.5 text-sm font-semibold ${isActive ? "bg-white text-forest" : "text-ink/75"}`} end={item.end} key={item.to} to={item.to}>{item.label}</NavLink>
+          ))}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link className={buttonClassNames("gold", "sm")} to="/initiatives?intent=donate">Donate</Link>
+            {user ? <Link className={buttonClassNames("secondary", "sm")} to="/dashboard">My account</Link> : (
+              <>
+                <Link className={buttonClassNames("secondary", "sm")} to="/sign-in">Log in</Link>
+                <Link className={buttonClassNames("primary", "sm")} to="/sign-up">Join</Link>
+              </>
+            )}
+          </div>
+        </nav>
+      ) : null}
     </header>
   );
 }

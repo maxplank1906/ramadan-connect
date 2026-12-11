@@ -50,7 +50,7 @@ export function ConfirmationDialog({
     <dialog
       aria-describedby={descriptionId}
       aria-labelledby={titleId}
-      className="m-auto max-h-[85vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-lg border border-forest/10 bg-white p-0 text-ink shadow-2xl backdrop:bg-ink/55"
+      className="m-auto max-h-[85vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto animate-toast rounded-3xl border border-forest/10 bg-white p-0 text-ink shadow-2xl backdrop:bg-night/60 backdrop:backdrop-blur-sm"
       onCancel={handleCancel}
       onClick={handleBackdropClick}
       ref={dialogRef}

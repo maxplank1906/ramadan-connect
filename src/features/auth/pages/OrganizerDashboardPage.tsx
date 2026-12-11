@@ -241,26 +241,14 @@ export function OrganizerDashboardPage() {
   ];
 
   return (
-    <DashboardFrame description="Manage campaigns, volunteer coordination, and organization activity." eyebrow="Verified organizer" title="Organizer dashboard">
+    <DashboardFrame activeSection={tab} description="Manage campaigns, volunteer coordination, and organization activity." eyebrow="Verified organizer" onSectionChange={setTab} sections={tabs} title="Organizer dashboard">
       <p className="mb-5 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-900">
         <ShieldCheck aria-hidden="true" size={17} /> Organizer verified · {profile?.preferred_city ?? ""}
       </p>
       {error ? <div className="mb-5"><ErrorMessage message={error} title="Workspace action failed" /></div> : null}
       {notice ? <p aria-live="polite" className="mb-5 rounded-md border border-forest/20 bg-emerald-50 px-4 py-3 text-sm text-forest" role="status">{notice}</p> : null}
 
-      <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <nav aria-label="Organizer dashboard" className="flex gap-1 overflow-x-auto border-b border-forest/10 pb-3 lg:block lg:border-b-0 lg:pb-0">
-          {tabs.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button className={`flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-semibold lg:w-full ${tab === item.id ? "bg-forest text-white" : "text-ink/70 hover:bg-cream"}`} key={item.id} onClick={() => setTab(item.id)} type="button">
-                <Icon aria-hidden="true" size={17} /> {item.label}
-              </button>
-            );
-          })}
-        </nav>
-
-        <main className="min-w-0">
+      <div className="min-w-0">
           {isLoading ? <Loading label="Loading organizer workspace..." /> : null}
 
           {!isLoading && tab === "overview" ? (
@@ -344,7 +332,6 @@ export function OrganizerDashboardPage() {
           {!isLoading && (tab === "campaigns" || tab === "volunteers") ? (
             <Card className="mt-5"><h2 className="font-display text-xl text-forest">Campaign update</h2><form className="mt-4 grid gap-3" onSubmit={(event) => void postUpdate(event)}><label className={labelClass}>Campaign<select className={fieldClass} name="campaign_id" required><option value="">Select campaign</option>{campaigns.map((campaign) => <option key={campaign.id} value={campaign.id}>{campaign.title}</option>)}</select></label><label className={labelClass}>Update title<input className={fieldClass} name="title" required maxLength={140} /></label><label className={labelClass}>Message<textarea className={`${fieldClass} min-h-24 resize-y`} name="message" required maxLength={3000} /></label><div><Button disabled={saving} size="sm" type="submit">Post update</Button></div></form></Card>
           ) : null}
-        </main>
       </div>
     </DashboardFrame>
   );
