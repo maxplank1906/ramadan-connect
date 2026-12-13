@@ -13,3 +13,6 @@ dist/
 /blob-report/
 /e2e/.auth/
 /.qa-local/
+
+# Demo video output (local only)
+/demo-output/

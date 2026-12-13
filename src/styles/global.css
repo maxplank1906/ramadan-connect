@@ -204,6 +204,11 @@
   font-family: var(--rc-font-sans);
 }
 
+/* Leaflet adds an 18px margin to every popup paragraph; keep popups compact. */
+.leaflet-popup-content p {
+  margin: 0;
+}
+
 .rc-map-marker {
   border: 0;
   background: transparent;
