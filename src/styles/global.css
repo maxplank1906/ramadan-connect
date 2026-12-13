@@ -204,6 +204,20 @@
   font-family: var(--rc-font-sans);
 }
 
+.rc-map-marker {
+  border: 0;
+  background: transparent;
+}
+
+.rc-map-marker span {
+  display: block;
+  border: 3px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: var(--marker-color, var(--rc-secondary-green));
+  box-shadow: 0 2px 8px rgb(18 61 50 / 40%);
+  transform: rotate(-45deg);
+}
+
 .ramadan-demo-marker {
   border: 0;
   background: transparent;

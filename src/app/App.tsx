@@ -59,6 +59,11 @@ const ReceiptPage = lazy(async () => {
   return { default: module.ReceiptPage };
 });
 
+const FoodRescuePage = lazy(async () => {
+  const module = await import("../features/foodRescue/FoodRescuePage");
+  return { default: module.FoodRescuePage };
+});
+
 const CampaignDetailPage = lazy(async () => {
   const module = await import("../features/campaigns/CampaignDetailPage");
   return { default: module.CampaignDetailPage };
@@ -78,6 +83,7 @@ export function App() {
           <Route index element={<HomePage />} />
           <Route path="initiatives" element={<InitiativesPage />} />
           <Route path="campaigns/:campaignId" element={<CampaignDetailPage />} />
+          <Route path="food-rescue" element={<FoodRescuePage />} />
           <Route path="how-it-works" element={<HowItWorksPage />} />
           <Route path="about" element={<AboutPage />} />
           <Route path="sign-in" element={<LoginPage />} />

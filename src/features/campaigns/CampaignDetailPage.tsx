@@ -16,6 +16,8 @@ import { getPublishedCampaign, listCampaignUpdates, listRecentSupporters, type C
 import { DonationCheckout } from "./checkout/DonationCheckout";
 import { pkr } from "./checkout/checkoutModel";
 import { VolunteerPanel } from "./VolunteerPanel";
+import { ReportCampaignButton } from "./ReportCampaignButton";
+import { directionsUrl } from "../map/mapCategories";
 
 const statusStyles = {
   Open: "bg-emerald-50 text-emerald-900",
@@ -215,12 +217,14 @@ export function CampaignDetailPage() {
             <Button onClick={shareCampaign} type="button" variant="secondary"><Share2 aria-hidden="true" size={17} />Share campaign</Button>
             <Button onClick={() => setContactDialogOpen(true)} type="button" variant="secondary">Contact organizer</Button>
             <a className={buttonClassNames("subtle", "md")} href="#campaign-location-map"><MapPin aria-hidden="true" size={17} />View location on map</a>
+            {campaign.coordinates ? <a className={buttonClassNames("subtle", "md")} href={directionsUrl(campaign.coordinates[0], campaign.coordinates[1])} rel="noopener noreferrer" target="_blank">Get directions</a> : null}
           </div>
           {shareMessage ? <p aria-live="polite" className="mt-3 text-sm text-forest" role="status">{shareMessage}</p> : null}
           {shareError ? <div className="mt-3"><ErrorMessage message={shareError} title="Unable to share" /></div> : null}
           <p className="mt-4 border-t border-forest/10 pt-4 text-xs leading-5 text-ink/55">
             Coordination actions require an authenticated account and are recorded according to the campaign's moderation state.
           </p>
+          <div className="mt-3"><ReportCampaignButton campaignId={campaign.id} campaignTitle={campaign.title} /></div>
         </aside>
       </div>
 

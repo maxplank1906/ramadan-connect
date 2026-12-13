@@ -11,7 +11,7 @@ export async function getAdminWorkspace() {
     supabase.from("organizations").select("id,name,city,contact_email,contact_phone,description,verified").order("name"),
     supabase.from("organizer_applications").select("id,user_id,organization_id,status,submitted_reason,admin_note,organization_name,city,contact_email,contact_phone,description,created_at").order("created_at", { ascending: false }),
     supabase.from("organizer_application_documents").select("id,application_id,document_name,storage_path"),
-    supabase.from("campaigns").select("id,title,category,city,event_date,owner_id,status").order("created_at", { ascending: false }),
+    supabase.from("campaigns").select("id,title,category,city,event_date,owner_id,status,description,location,start_time,end_time,meal_target,required_volunteers,contact_details,latitude,longitude,is_sample").order("created_at", { ascending: false }),
     supabase.from("reported_content").select("id,record_type,record_id,reason,status,resolution,created_at").order("created_at", { ascending: false }),
     supabase.from("admin_audit_log").select("id,admin_user_id,action,record_type,record_id,reason,created_at").order("created_at", { ascending: false }).limit(50),
     supabase.from("donations").select("id", { count: "exact", head: true }).eq("status", "received"),

@@ -32,8 +32,8 @@ export function FoodRescueSection() {
               </li>
             ))}
           </ul>
-          <Link className={`${buttonClassNames("primary", "md")} mt-9`} to="/initiatives?category=food-rescue">
-            See food rescue drives <ArrowRight aria-hidden="true" size={17} />
+          <Link className={`${buttonClassNames("primary", "md")} mt-9`} to="/food-rescue">
+            Open the food rescue map <ArrowRight aria-hidden="true" size={17} />
           </Link>
         </Reveal>
         <Reveal delay={120}>

@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
-  Building2, CalendarDays, CircleDollarSign, LayoutDashboard, Megaphone,
-  Plus, Settings, ShieldCheck, Users, Utensils, WalletCards,
+  Building2, CalendarDays, CircleDollarSign, Clock3, LayoutDashboard, Lock, Megaphone,
+  Plus, Recycle, Settings, ShieldCheck, Users, Utensils, WalletCards,
 } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { ErrorMessage } from "../../../components/ui/ErrorMessage";
@@ -12,7 +12,11 @@ import { Loading } from "../../../components/ui/Loading";
 import { ProgressBar } from "../../../components/ui/ProgressBar";
 import { getOrganizerWorkspace } from "../../../services/organizerService";
 import { saveOwnOrganization } from "../../../services/organizationService";
-import { postCampaignUpdate, saveCampaign as saveCampaignService, submitCampaignForReview, updateCampaignStatus as updateCampaignStatusService, updateDistributionProgress, uploadCampaignCover } from "../../../services/campaignMutationService";
+import { completeCampaign, EDITABLE_CAMPAIGN_STATUSES, postCampaignUpdate, saveCampaign as saveCampaignService, submitCampaignForReview, updateCampaignStatus as updateCampaignStatusService, updateDistributionProgress, uploadCampaignCover } from "../../../services/campaignMutationService";
+import { LocationPicker } from "../../map/LocationPicker";
+import { categoryForSlug, isValidCoordinate } from "../../map/mapCategories";
+import { VolunteerShiftManager } from "../components/VolunteerShiftManager";
+import { OrganizerFoodRescuePanel } from "../../foodRescue/OrganizerFoodRescuePanel";
 import { decideVolunteerRegistration } from "../../../services/volunteerService";
 import { useAuth } from "../AuthProvider";
 import { DashboardFrame } from "../components/DashboardFrame";
@@ -22,7 +26,7 @@ import type { CampaignDonationRecord } from "../../../services/contributionServi
 import { StepWizard } from "../components/StepWizard";
 import { clearWizardDraft, readWizardDraft, writeWizardDraft } from "../components/wizardDraft";
 
-type Tab = "overview" | "campaigns" | "create" | "volunteers" | "contributions" | "profile" | "settings";
+type Tab = "overview" | "campaigns" | "create" | "shifts" | "volunteers" | "rescue" | "contributions" | "profile" | "settings";
 
 interface Organization {
   id: string; name: string; city: string; contact_email: string; contact_phone: string | null;
@@ -36,6 +40,7 @@ interface Campaign {
   required_resources: string; contact_details: string; visibility: "private" | "public";
   status: "Draft" | "Pending approval" | "Published" | "Active" | "Completed" | "Rejected" | "Cancelled";
   confirmed_meals_distributed: number; review_note: string | null;
+  latitude: number | string | null; longitude: number | string | null;
 }
 
 interface Registration { id: string; campaign_id: string; volunteer_id: string; status: string; message: string; created_at: string }
@@ -45,7 +50,9 @@ const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "campaigns", label: "My Campaigns", icon: Megaphone },
   { id: "create", label: "Create Campaign", icon: Plus },
-  { id: "volunteers", label: "Volunteers", icon: Users },
+  { id: "shifts", label: "Volunteer Shifts", icon: Clock3 },
+  { id: "volunteers", label: "Volunteer Applications", icon: Users },
+  { id: "rescue", label: "Food Rescue", icon: Recycle },
   { id: "contributions", label: "Contributions", icon: WalletCards },
   { id: "profile", label: "Organization Profile", icon: Building2 },
   { id: "settings", label: "Settings", icon: Settings },
@@ -61,12 +68,18 @@ const labelClass = "text-sm font-semibold text-ink";
 const emptyCampaign = {
   title: "", category: "Iftar", description: "", location: "", city: "Islamabad",
   event_date: "", start_time: "17:00", end_time: "20:00", meal_target: 100,
-  required_volunteers: 10, required_resources: "", contact_details: "", visibility: "private" as "private" | "public",
+  required_volunteers: 10, required_resources: "", contact_details: "",
+  latitude: null as number | null, longitude: null as number | null,
 };
+
+function categorySlugOf(category: string) {
+  return category.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
 
 export function OrganizerDashboardPage() {
   const { user, profile } = useAuth();
-  const [tab, setTab] = useState<Tab>("overview");
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => (tabs.some((item) => item.id === searchParams.get("tab")) ? searchParams.get("tab") as Tab : "overview"));
   const [organization, setOrganization] = useState<Organization | null>(null);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [registrations, setRegistrations] = useState<Registration[]>([]);
@@ -168,7 +181,8 @@ export function OrganizerDashboardPage() {
       required_volunteers: Number(campaignForm.required_volunteers),
       required_resources: campaignForm.required_resources,
       contact_details: campaignForm.contact_details,
-      visibility: "private" as "private" | "public",
+      latitude: campaignForm.latitude,
+      longitude: campaignForm.longitude,
     };
 
     const result = await saveCampaignService(
@@ -196,7 +210,8 @@ export function OrganizerDashboardPage() {
       start_time: campaign.start_time.slice(0, 5), end_time: campaign.end_time.slice(0, 5),
       meal_target: campaign.meal_target, required_volunteers: campaign.required_volunteers,
       required_resources: campaign.required_resources, contact_details: campaign.contact_details,
-      visibility: campaign.visibility,
+      latitude: campaign.latitude === null ? null : Number(campaign.latitude),
+      longitude: campaign.longitude === null ? null : Number(campaign.longitude),
     });
     setCampaignStep(0);
     setCampaignFieldErrors({});
@@ -213,7 +228,9 @@ export function OrganizerDashboardPage() {
     if (sections.includes(1)) {
       if (campaignForm.location.trim().length < 2) errors.location = "Enter the distribution or event location.";
       if (!campaignForm.event_date) errors.event_date = "Choose an event date.";
+      else if (!editingCampaign && campaignForm.event_date < new Date().toISOString().slice(0, 10)) errors.event_date = "Choose today or a future date.";
       if (!campaignForm.start_time || !campaignForm.end_time || campaignForm.end_time <= campaignForm.start_time) errors.end_time = "The end time must be later than the start time.";
+      if (!isValidCoordinate(campaignForm.latitude, campaignForm.longitude)) errors.coordinates = "Drop a pin on the public distribution point so people can find this campaign on the map.";
     }
     if (sections.includes(2)) {
       if (!Number.isInteger(Number(campaignForm.meal_target)) || Number(campaignForm.meal_target) < 0) errors.meal_target = "Enter a whole number of 0 or more.";
@@ -225,23 +242,40 @@ export function OrganizerDashboardPage() {
   }
 
   async function submitForReview(campaignId: string) {
-    setSaving(true); setError("");
+    const campaign = campaigns.find((item) => item.id === campaignId);
+    if (campaign && !isValidCoordinate(campaign.latitude, campaign.longitude)) {
+      setError("Add the public map location (Edit → Date and place) before submitting for review.");
+      return;
+    }
+    setSaving(true); setError(""); setNotice("");
     const result = await submitCampaignForReview(campaignId);
     if (result.error) setError(result.error);
     else { setNotice("Campaign submitted to administrators for moderation."); await loadWorkspace(); }
     setSaving(false);
   }
 
-  async function updateCampaignStatus(campaign: Campaign, status: "Active" | "Completed" | "Cancelled") {
-    setSaving(true); setError("");
-    const result = await updateCampaignStatusService(campaign.id, status);
+  async function cancelCampaign(campaign: Campaign) {
+    if (!window.confirm(`Cancel "${campaign.title}"? It will be removed from the public directory and cannot be reopened.`)) return;
+    setSaving(true); setError(""); setNotice("");
+    const result = await updateCampaignStatusService(campaign.id, "Cancelled");
     if (result.error) setError(result.error);
-    else { setNotice(`Campaign marked ${status.toLowerCase()}.`); await loadWorkspace(); }
+    else { setNotice("Campaign cancelled and removed from the public directory."); await loadWorkspace(); }
+    setSaving(false);
+  }
+
+  async function markCompleted(campaign: Campaign) {
+    if (!window.confirm(`Mark "${campaign.title}" as completed? It will leave the public directory and map so nobody thinks it is still running.`)) return;
+    setSaving(true); setError(""); setNotice("");
+    const result = await completeCampaign(campaign.id, campaign.status);
+    if (result.error) setError(result.error);
+    else { setNotice("Campaign marked completed. Its history stays in your dashboard."); }
+    await loadWorkspace();
     setSaving(false);
   }
 
   async function updateProgress(campaign: Campaign, distributed: number) {
-    setSaving(true); setError("");
+    if (distributed === campaign.confirmed_meals_distributed || Number.isNaN(distributed)) return;
+    setSaving(true); setError(""); setNotice("");
     const result = await updateDistributionProgress(campaign.id, distributed);
     if (result.error) setError(result.error);
     else { setNotice("Distribution progress updated."); await loadWorkspace(); }
@@ -321,21 +355,28 @@ export function OrganizerDashboardPage() {
               {campaigns.length === 0 ? <Card><h2 className="font-display text-xl text-forest">No campaigns yet</h2><p className="mt-2 text-sm text-ink/65">Create a campaign draft to begin coordination.</p><Button className="mt-4" onClick={() => setTab("create")} size="sm" type="button">Create campaign</Button></Card> : campaigns.map((campaign) => (
                 <Card key={campaign.id}>
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div><p className="text-xs font-bold uppercase text-forest-secondary">{campaign.category} · {campaign.status}</p><h2 className="mt-1 font-display text-2xl text-forest">{campaign.title}</h2><p className="mt-1 text-sm text-ink/60">{campaign.location}, {campaign.city} · {campaign.event_date}</p></div>
+                    <div>
+                      <p className="text-xs font-bold uppercase text-forest-secondary"><span aria-hidden="true" className="mr-1.5 inline-block size-2.5 rounded-full align-middle" style={{ background: categoryForSlug(categorySlugOf(campaign.category)).color }} />{campaign.category} · <span data-testid="campaign-status">{statusLabel(campaign.status)}</span></p>
+                      <h2 className="mt-1 font-display text-2xl text-forest">{campaign.title}</h2>
+                      <p className="mt-1 text-sm text-ink/60">{campaign.location}, {campaign.city} · {campaign.event_date}</p>
+                      <p className="mt-1 text-xs text-ink/55">{isValidCoordinate(campaign.latitude, campaign.longitude) ? `Map pin: ${Number(campaign.latitude).toFixed(4)}, ${Number(campaign.longitude).toFixed(4)}` : "No map pin yet — edit the campaign to add one."}</p>
+                    </div>
                     <div className="flex flex-wrap gap-2">
-                      <Button disabled={saving} onClick={() => editCampaign(campaign)} size="sm" type="button" variant="secondary">Edit</Button>
-                      {(campaign.status === "Draft" || campaign.status === "Rejected") ? <Button disabled={saving} onClick={() => void submitForReview(campaign.id)} size="sm" type="button">Submit for review</Button> : null}
+                      {EDITABLE_CAMPAIGN_STATUSES.includes(campaign.status) ? <Button disabled={saving} onClick={() => editCampaign(campaign)} size="sm" type="button" variant="secondary">Edit details</Button> : <span className="inline-flex items-center gap-1 text-xs text-ink/55" title="Approved content is locked so the public sees exactly what an administrator reviewed."><Lock aria-hidden="true" size={13} /> Details locked</span>}
+                      {EDITABLE_CAMPAIGN_STATUSES.includes(campaign.status) ? <Button disabled={saving} onClick={() => void submitForReview(campaign.id)} size="sm" type="button">Submit for review</Button> : null}
                     </div>
                   </div>
+                  <p className="mt-3 text-sm text-ink/65">{statusHelp(campaign.status)}</p>
                   {campaign.review_note ? <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">Review note: {campaign.review_note}</p> : null}
-                  <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
-                    <label className={labelClass}>Confirmed meals distributed<input className={fieldClass} defaultValue={campaign.confirmed_meals_distributed} max={campaign.meal_target} min={0} type="number" onBlur={(event) => void updateProgress(campaign, Math.min(campaign.meal_target, Math.max(0, Number(event.target.value))))} /></label>
-                    <div className="flex items-end gap-2">
-                      {campaign.status === "Published" ? <Button disabled={saving} onClick={() => void updateCampaignStatus(campaign, "Active")} size="sm" type="button" variant="secondary">Mark active</Button> : null}
-                      {(campaign.status === "Active" || campaign.status === "Published") ? <Button disabled={saving} onClick={() => void updateCampaignStatus(campaign, "Completed")} size="sm" type="button" variant="secondary">Complete</Button> : null}
-                      {campaign.status !== "Completed" && campaign.status !== "Cancelled" ? <Button disabled={saving} onClick={() => void updateCampaignStatus(campaign, "Cancelled")} size="sm" type="button" variant="secondary">Cancel</Button> : null}
+                  {campaign.status === "Published" || campaign.status === "Active" ? (
+                    <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
+                      <label className={labelClass}>Confirmed meals distributed (of {campaign.meal_target.toLocaleString()})<input className={fieldClass} defaultValue={campaign.confirmed_meals_distributed} key={`${campaign.id}-${campaign.confirmed_meals_distributed}`} max={campaign.meal_target} min={0} type="number" onBlur={(event) => void updateProgress(campaign, Math.min(campaign.meal_target, Math.max(0, Math.round(Number(event.target.value)))))} /></label>
+                      <div className="flex items-end gap-2">
+                        <Button disabled={saving} onClick={() => void markCompleted(campaign)} size="sm" type="button" variant="secondary">Mark completed</Button>
+                        <Button disabled={saving} onClick={() => void cancelCampaign(campaign)} size="sm" type="button" variant="secondary">Cancel campaign</Button>
+                      </div>
                     </div>
-                  </div>
+                  ) : null}
                   <DonationPlanManager campaignId={campaign.id} />
                 </Card>
               ))}
@@ -370,6 +411,20 @@ export function OrganizerDashboardPage() {
                     <label className={labelClass}>Event date<input aria-invalid={Boolean(campaignFieldErrors.event_date)} className={fieldClass} type="date" value={campaignForm.event_date} onChange={(event) => { setCampaignForm({ ...campaignForm, event_date: event.target.value }); setCampaignFieldErrors({ ...campaignFieldErrors, event_date: "" }); }} />{campaignFieldErrors.event_date ? <span className="mt-1 block font-normal text-red-800" role="alert">{campaignFieldErrors.event_date}</span> : null}</label>
                     <label className={labelClass}>Start time<input className={fieldClass} type="time" value={campaignForm.start_time} onChange={(event) => setCampaignForm({ ...campaignForm, start_time: event.target.value })} /></label>
                     <label className={labelClass}>End time<input aria-invalid={Boolean(campaignFieldErrors.end_time)} className={fieldClass} type="time" value={campaignForm.end_time} onChange={(event) => { setCampaignForm({ ...campaignForm, end_time: event.target.value }); setCampaignFieldErrors({ ...campaignFieldErrors, end_time: "" }); }} />{campaignFieldErrors.end_time ? <span className="mt-1 block font-normal text-red-800" role="alert">{campaignFieldErrors.end_time}</span> : null}</label>
+                    <div className="sm:col-span-2">
+                      <p className={labelClass}>Public location on the map</p>
+                      <div className="mt-2">
+                        <LocationPicker
+                          city={campaignForm.city}
+                          color={categoryForSlug(categorySlugOf(campaignForm.category)).color}
+                          error={campaignFieldErrors.coordinates}
+                          key={editingCampaign?.id ?? "new"}
+                          latitude={campaignForm.latitude}
+                          longitude={campaignForm.longitude}
+                          onChange={(latitude, longitude) => { setCampaignForm((current) => ({ ...current, latitude, longitude })); setCampaignFieldErrors((current) => ({ ...current, coordinates: "" })); }}
+                        />
+                      </div>
+                    </div>
                   </div> : null}
                   {campaignStep === 2 ? <div className="grid gap-4 sm:grid-cols-2">
                     <label className={labelClass}>Meal target<input aria-invalid={Boolean(campaignFieldErrors.meal_target)} className={fieldClass} max={1000000} min={0} type="number" value={campaignForm.meal_target} onChange={(event) => { setCampaignForm({ ...campaignForm, meal_target: Number(event.target.value) }); setCampaignFieldErrors({ ...campaignFieldErrors, meal_target: "" }); }} />{campaignFieldErrors.meal_target ? <span className="mt-1 block font-normal text-red-800" role="alert">{campaignFieldErrors.meal_target}</span> : null}</label>
@@ -383,16 +438,21 @@ export function OrganizerDashboardPage() {
                     <p><strong>{campaignForm.title || "Campaign title"}</strong> · {campaignForm.category}</p>
                     <p>{campaignForm.description || "Add a campaign description before continuing."}</p>
                     <p>{campaignForm.location || "Location"} · {campaignForm.city} · {campaignForm.event_date || "Date to be selected"}</p>
+                    <p>{isValidCoordinate(campaignForm.latitude, campaignForm.longitude) ? `Map pin: ${campaignForm.latitude}, ${campaignForm.longitude}` : "No map pin selected — go back to Date and place."}</p>
                     <p>{campaignForm.start_time} to {campaignForm.end_time}</p>
                     <p>{Number(campaignForm.meal_target).toLocaleString()} meal target · {Number(campaignForm.required_volunteers).toLocaleString()} volunteer places</p>
                     <p><strong>Contact:</strong> {campaignForm.contact_details || "Not entered"}</p>
                     <p className="text-xs leading-5 text-ink/60">The campaign is saved as a private draft. It will not be visible to the public until an administrator approves it.</p>
                   </div> : null}
                 </StepWizard>
-                {editingCampaign ? <Button className="mt-3" onClick={() => { setEditingCampaign(null); setCampaignForm(emptyCampaign); setCampaignStep(0); }} type="button" variant="secondary">Cancel edit</Button> : null}
+                {editingCampaign ? <Button className="mt-3" onClick={() => { setEditingCampaign(null); setCampaignForm(emptyCampaign); setCampaignStep(0); setCampaignFieldErrors({}); }} type="button" variant="secondary">Cancel edit</Button> : null}
               </form>
             </Card>
           ) : null}
+
+          {!isLoading && tab === "shifts" ? <VolunteerShiftManager campaigns={campaigns} organizationId={organization?.id ?? null} /> : null}
+
+          {!isLoading && tab === "rescue" && user ? <OrganizerFoodRescuePanel defaultCity={organization?.city ?? profile?.preferred_city ?? "Islamabad"} organizationId={organization?.id ?? null} userId={user.id} /> : null}
 
           {!isLoading && tab === "volunteers" ? (
             <div className="grid gap-5">
@@ -463,4 +523,21 @@ export function OrganizerDashboardPage() {
       </div>
     </DashboardFrame>
   );
+}
+
+function statusLabel(status: Campaign["status"]) {
+  return status === "Published" || status === "Active" ? "Live" : status;
+}
+
+function statusHelp(status: Campaign["status"]) {
+  switch (status) {
+    case "Draft": return "Draft — only you can see it. Submit it for review when the details and map pin are ready.";
+    case "Pending approval": return "Waiting for an administrator to review it. Details are locked while it is under review.";
+    case "Rejected": return "Returned by an administrator. Edit it using the review note and submit again.";
+    case "Published":
+    case "Active": return "Live in the public directory and map. Update meals distributed as you go, then mark it completed.";
+    case "Completed": return "Completed — removed from the public directory and kept here for your records.";
+    case "Cancelled": return "Cancelled — not visible to the public.";
+    default: return "";
+  }
 }

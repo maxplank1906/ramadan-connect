@@ -7,7 +7,7 @@ const columns = [
     { to: "/initiatives", label: "Explore drives" },
     { to: "/initiatives?category=iftar", label: "Iftar drives" },
     { to: "/initiatives?category=sehri", label: "Sehri drives" },
-    { to: "/initiatives?category=food-rescue", label: "Food rescue" },
+    { to: "/food-rescue", label: "Food rescue map" },
   ] },
   { title: "Get involved", links: [
     { to: "/sign-up?role=donor", label: "Become a donor" },

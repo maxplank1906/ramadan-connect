@@ -11,6 +11,7 @@ import { CampaignFilters, campaignCategoryOptions } from "./components/CampaignF
 import { CampaignMap } from "./components/CampaignMap";
 import { CampaignViewToggle, type CampaignView } from "./components/CampaignViewToggle";
 import { usePublishedCampaigns } from "./hooks/usePublishedCampaigns";
+import { listOpenRescueListings, type FoodRescueListing } from "../../services/foodRescueService";
 
 const PAGE_SIZE = 6;
 type CampaignSort = "upcoming" | "recent" | "ending";
@@ -28,7 +29,20 @@ export function InitiativesPage() {
   const [eventDate, setEventDate] = useState("");
   const [status, setStatus] = useState("all");
   const [sort, setSort] = useState<CampaignSort>("upcoming");
-  const [view, setView] = useState<CampaignView>("list");
+  const view: CampaignView = searchParams.get("view") === "map" ? "map" : "list";
+  const [rescueListings, setRescueListings] = useState<FoodRescueListing[]>([]);
+  const setView = (value: CampaignView) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (value === "map") nextParams.set("view", "map"); else nextParams.delete("view");
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  useEffect(() => {
+    if (view !== "map") return;
+    let active = true;
+    void listOpenRescueListings().then((result) => { if (active) setRescueListings(result.data ?? []); });
+    return () => { active = false; };
+  }, [view]);
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const { state: campaignState, retry: retryCampaigns } = usePublishedCampaigns();
 
@@ -53,7 +67,7 @@ export function InitiativesPage() {
     setStatus("all");
     setSort("upcoming");
     setPageSize(PAGE_SIZE);
-    setSearchParams({}, { replace: true });
+    setSearchParams(view === "map" ? { view: "map" } : {}, { replace: true });
   };
 
   const hasActiveFilters = category !== "all" || search.trim() !== "" || location !== "all" || eventDate !== "" || status !== "all" || sort !== "upcoming";
@@ -144,7 +158,7 @@ export function InitiativesPage() {
           </div>
         ) : null}
 
-        {campaignState.status === "ready" && sortedCampaigns.length === 0 ? (
+        {campaignState.status === "ready" && sortedCampaigns.length === 0 && !(view === "map" && (category === "all" || category === "food-rescue") && rescueListings.length) ? (
           <CampaignEmptyState hasActiveFilters={hasActiveFilters} onClear={clearFilters} />
         ) : null}
 
@@ -167,8 +181,12 @@ export function InitiativesPage() {
           </>
         ) : null}
 
-        {campaignState.status === "ready" && sortedCampaigns.length > 0 && view === "map" ? (
-          <CampaignMap campaigns={sortedCampaigns} />
+        {campaignState.status === "ready" && view === "map" && (sortedCampaigns.length > 0 || ((category === "all" || category === "food-rescue") && rescueListings.length > 0)) ? (
+          <CampaignMap
+            campaigns={sortedCampaigns}
+            rescueListings={category === "all" || category === "food-rescue" ? rescueListings : []}
+            title={category === "food-rescue" ? "Food rescue drives and surplus pickups" : "Published campaigns by category"}
+          />
         ) : null}
       </div>
     </section>

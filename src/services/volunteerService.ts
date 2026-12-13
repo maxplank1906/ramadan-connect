@@ -253,3 +253,62 @@ export async function decideVolunteerRegistration(registrationId: string, status
     ? { data: null, error: getSupabaseErrorMessage(error, "Volunteer status could not be updated.") }
     : { data: true, error: null };
 }
+
+export interface ManagedOpportunity {
+  id: string;
+  campaign_id: string;
+  title: string;
+  description: string;
+  slots: number;
+  status: "open" | "closed" | "cancelled";
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+/** Shifts on the organizer's own campaigns (RLS limits rows to campaigns the caller manages). */
+export async function listManagedOpportunities(campaignIds: string[]): Promise<ServiceResult<ManagedOpportunity[]>> {
+  if (!supabase) return { data: null, error: "Supabase is not configured." };
+  if (!campaignIds.length) return { data: [], error: null };
+  const { data, error } = await supabase
+    .from("volunteer_opportunities")
+    .select("id,campaign_id,title,description,slots,status,starts_at,ends_at")
+    .in("campaign_id", campaignIds)
+    .order("starts_at", { ascending: true, nullsFirst: false });
+  return error
+    ? { data: null, error: getSupabaseErrorMessage(error, "Volunteer shifts could not be loaded.") }
+    : { data: (data ?? []) as ManagedOpportunity[], error: null };
+}
+
+export async function createVolunteerOpportunity(input: {
+  campaignId: string;
+  organizationId: string;
+  title: string;
+  description: string;
+  slots: number;
+  startsAt: string;
+  endsAt: string;
+}): Promise<ServiceResult<true>> {
+  if (!supabase) return { data: null, error: "Supabase is not configured." };
+  if (!Number.isInteger(input.slots) || input.slots < 1 || input.slots > 500) return { data: null, error: "Volunteer places must be a whole number between 1 and 500." };
+  if (new Date(input.endsAt).getTime() <= new Date(input.startsAt).getTime()) return { data: null, error: "The shift must end after it starts." };
+  const { error } = await supabase.from("volunteer_opportunities").insert({
+    campaign_id: input.campaignId,
+    organization_id: input.organizationId,
+    title: input.title.trim(),
+    description: input.description.trim(),
+    slots: input.slots,
+    status: "open",
+    starts_at: input.startsAt,
+    ends_at: input.endsAt,
+  });
+  return error
+    ? { data: null, error: getSupabaseErrorMessage(error, "The volunteer shift could not be created.") }
+    : { data: true, error: null };
+}
+
+export async function setOpportunityStatus(opportunityId: string, status: "open" | "closed"): Promise<ServiceResult<true>> {
+  if (!supabase) return { data: null, error: "Supabase is not configured." };
+  const { data, error } = await supabase.from("volunteer_opportunities").update({ status }).eq("id", opportunityId).select("id").maybeSingle();
+  if (error) return { data: null, error: getSupabaseErrorMessage(error, "The shift could not be updated.") };
+  return data ? { data: true, error: null } : { data: null, error: "The shift was not updated. Refresh and try again." };
+}
