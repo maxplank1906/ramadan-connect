@@ -8,6 +8,7 @@ import { SignOutButton } from "../../features/auth/components/SignOutButton";
 const navigationItems = [
   { to: "/", label: "Home", end: true },
   { to: "/initiatives", label: "Explore Drives", end: false },
+  { to: "/food-rescue", label: "Food Rescue", end: false },
   { to: "/how-it-works", label: "How It Works", end: false },
   { to: "/about", label: "About", end: false },
 ];

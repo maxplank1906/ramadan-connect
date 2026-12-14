@@ -55,9 +55,17 @@ export function StepWizard({
         <Button disabled={step === 0 || busy} onClick={() => onStepChange(step - 1)} type="button" variant="secondary">
           Back
         </Button>
-        <Button disabled={busy} onClick={() => void onNext()} type={isReview ? "submit" : "button"}>
-          {busy ? "Saving..." : isReview ? <><Check aria-hidden="true" className="mr-2 inline" size={16} />{submitLabel}</> : "Continue"}
-        </Button>
+        {/* Separate keyed buttons: reusing one element and flipping its type to "submit"
+            during the click made the browser submit the form and skip the review step. */}
+        {isReview ? (
+          <Button disabled={busy} key="wizard-submit" type="submit">
+            {busy ? "Saving..." : <><Check aria-hidden="true" className="mr-2 inline" size={16} />{submitLabel}</>}
+          </Button>
+        ) : (
+          <Button disabled={busy} key="wizard-next" onClick={() => void onNext()} type="button">
+            {busy ? "Saving..." : "Continue"}
+          </Button>
+        )}
       </div>
     </section>
   );
